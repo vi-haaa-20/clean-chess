@@ -20,7 +20,7 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
-    header { width: 100%; background: var(--panel); padding: 14px 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    header { width: 100%; background: var(--panel); padding: 12px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
     header h1 { color: var(--text-bright); font-size: 1.25rem; letter-spacing: 0.5px; }
     .container { width: 100%; max-width: 1020px; padding: 20px 16px; flex: 1; }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 18px; margin-bottom: 18px; }
@@ -36,8 +36,34 @@
     th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); }
     th { color: #8c8a86; font-size: 0.82rem; text-transform: uppercase; }
     tr.lobby-row:hover { background: var(--panel-hover); }
-    .badge { padding: 3px 8px; border-radius: 4px; font-size: 0.8rem; background: #383531; color: var(--text-bright); }
+    .badge { padding: 4px 9px; border-radius: 4px; font-size: 0.8rem; background: #383531; color: var(--text-bright); }
     .hidden { display: none !important; }
+
+    /* Auth Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+    .modal-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 22px;
+      width: 100%;
+      max-width: 380px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+    }
+    .modal-card h3 { color: var(--text-bright); font-size: 1.1rem; }
+    .auth-error { color: #ff8a8a; font-size: 0.85rem; }
 
     /* Mode Tabs */
     .mode-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
@@ -149,11 +175,32 @@
 
 <header>
   <h1>&#9816; Clean Chess</h1>
-  <div style="display:flex; gap:10px; align-items:center;">
-    <input type="text" id="playerName" placeholder="Your Nickname" maxlength="18" style="padding:6px 10px; font-size:0.86rem; width:150px;" />
+  <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+    <input type="text" id="playerName" placeholder="Guest Nickname" maxlength="18" style="padding:6px 10px; font-size:0.86rem; width:145px;" />
+    <span id="loggedUserBadge" class="badge hidden" style="background:#2d5a1e;"></span>
+    <button id="openAuthModalBtn" class="secondary" style="padding:6px 12px; font-size:0.85rem;">Login / Register</button>
+    <button id="logoutBtn" class="secondary hidden" style="padding:6px 12px; font-size:0.85rem;">Logout</button>
     <span id="connectionStatus" class="badge">Connecting...</span>
   </div>
 </header>
+
+<!-- OPTIONAL LOGIN / REGISTER MODAL -->
+<div id="authModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3>Account Login or Register</h3>
+      <button id="closeAuthModalBtn" class="secondary" style="padding:4px 10px;">&times;</button>
+    </div>
+    <p style="font-size:0.84rem; color:#9c9a96;">No email required. If the username is new, it registers automatically; if it exists, it logs you in.</p>
+    <input type="text" id="authUsername" placeholder="Username (letters, numbers, _)" maxlength="18" autocomplete="username" />
+    <input type="password" id="authPassword" placeholder="Password (min 4 characters)" maxlength="40" autocomplete="current-password" />
+    <div id="authErrorMsg" class="auth-error hidden"></div>
+    <div style="display:flex; gap:8px;">
+      <button id="submitAuthBtn" style="flex:1;">Continue</button>
+      <button id="continueGuestBtn" class="secondary">Stay Guest</button>
+    </div>
+  </div>
+</div>
 
 <div class="container">
   <div id="errorBanner" class="hidden"></div>
@@ -311,6 +358,7 @@
           <div style="display:flex; gap:6px;">
             <button id="loadFenPgnBtn" class="secondary" style="flex:1; padding:7px;">Load FEN / PGN</button>
             <button id="copyPgnBtn" class="secondary" style="padding:7px;">Copy PGN</button>
+            <button id="deleteInsideStudyBtn" class="danger hidden" style="padding:7px;">Delete</button>
             <button id="leaveStudyBtn" class="secondary" style="padding:7px;">Lobby</button>
           </div>
         </div>
@@ -327,6 +375,14 @@
       s.onerror = () => reject(new Error("Failed to load " + url));
       document.head.appendChild(s);
     });
+  }
+
+  async function hashPasswordSha1(text) {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(text);
+    const hashBuffer = await crypto.subtle.digest("SHA-1", data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
   }
 
   (async () => {
@@ -361,18 +417,117 @@
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
 
-    // Sync local clock with Firebase server time so both devices match to the millisecond
     let serverTimeOffset = 0;
     db.ref(".info/serverTimeOffset").on("value", (snap) => {
       serverTimeOffset = snap.val() || 0;
     });
     const serverNow = () => Date.now() + serverTimeOffset;
 
-    const myId = "p_" + Math.random().toString(36).substring(2, 10);
+    // Persistent Guest ID + Optional Account Identity
+    let guestId = localStorage.getItem("chess_guest_id");
+    if (!guestId) {
+      guestId = "g_" + Math.random().toString(36).substring(2, 10);
+      localStorage.setItem("chess_guest_id", guestId);
+    }
+
+    let loggedInUser = localStorage.getItem("chess_logged_user") || null; // display username
+    const getMyId = () => loggedInUser ? ("u_" + loggedInUser.toLowerCase()) : guestId;
+
     const nameInput = document.getElementById("playerName");
+    const loggedUserBadge = document.getElementById("loggedUserBadge");
+    const openAuthModalBtn = document.getElementById("openAuthModalBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const authModal = document.getElementById("authModal");
+    const authUsernameInput = document.getElementById("authUsername");
+    const authPasswordInput = document.getElementById("authPassword");
+    const authErrorMsg = document.getElementById("authErrorMsg");
+
     nameInput.value = localStorage.getItem("chess_nick") || ("Guest_" + Math.floor(100 + Math.random() * 900));
-    nameInput.addEventListener("change", () => localStorage.setItem("chess_nick", nameInput.value.trim() || "Guest"));
-    const getNick = () => (nameInput.value.trim() || "Guest").substring(0, 18);
+    nameInput.addEventListener("change", () => {
+      if (!loggedInUser) localStorage.setItem("chess_nick", nameInput.value.trim() || "Guest");
+    });
+
+    const getNick = () => loggedInUser ? loggedInUser : (nameInput.value.trim() || "Guest").substring(0, 18);
+
+    function refreshAuthUI() {
+      if (loggedInUser) {
+        nameInput.classList.add("hidden");
+        loggedUserBadge.textContent = "Account: " + loggedInUser;
+        loggedUserBadge.classList.remove("hidden");
+        openAuthModalBtn.classList.add("hidden");
+        logoutBtn.classList.remove("hidden");
+      } else {
+        nameInput.classList.remove("hidden");
+        loggedUserBadge.classList.add("hidden");
+        openAuthModalBtn.classList.remove("hidden");
+        logoutBtn.classList.add("hidden");
+      }
+    }
+    refreshAuthUI();
+
+    openAuthModalBtn.onclick = () => {
+      authErrorMsg.classList.add("hidden");
+      authUsernameInput.value = "";
+      authPasswordInput.value = "";
+      authModal.classList.remove("hidden");
+      authUsernameInput.focus();
+    };
+    document.getElementById("closeAuthModalBtn").onclick = () => authModal.classList.add("hidden");
+    document.getElementById("continueGuestBtn").onclick = () => authModal.classList.add("hidden");
+
+    logoutBtn.onclick = () => {
+      loggedInUser = null;
+      localStorage.removeItem("chess_logged_user");
+      refreshAuthUI();
+    };
+
+    document.getElementById("submitAuthBtn").onclick = async () => {
+      const rawUser = authUsernameInput.value.trim();
+      const rawPass = authPasswordInput.value;
+      authErrorMsg.classList.add("hidden");
+
+      if (!/^[a-zA-Z0-9_]{3,18}$/.test(rawUser)) {
+        authErrorMsg.textContent = "Username must be 3–18 characters (letters, numbers, or _).";
+        authErrorMsg.classList.remove("hidden");
+        return;
+      }
+      if (rawPass.length < 4) {
+        authErrorMsg.textContent = "Password must be at least 4 characters.";
+        authErrorMsg.classList.remove("hidden");
+        return;
+      }
+
+      try {
+        const key = rawUser.toLowerCase();
+        const passHash = await hashPasswordSha1(rawPass);
+        const userRef = db.ref(`users/${key}`);
+        const snap = await userRef.once("value");
+
+        if (snap.exists()) {
+          const record = snap.val();
+          if (record.hash !== passHash) {
+            authErrorMsg.textContent = "Incorrect password for that username.";
+            authErrorMsg.classList.remove("hidden");
+            return;
+          }
+          loggedInUser = record.username || rawUser;
+        } else {
+          await userRef.set({
+            username: rawUser,
+            hash: passHash,
+            createdAt: firebase.database.ServerValue.TIMESTAMP
+          });
+          loggedInUser = rawUser;
+        }
+
+        localStorage.setItem("chess_logged_user", loggedInUser);
+        refreshAuthUI();
+        authModal.classList.add("hidden");
+      } catch (err) {
+        authErrorMsg.textContent = "Auth error: " + err.message;
+        authErrorMsg.classList.remove("hidden");
+      }
+    };
 
     db.ref(".info/connected").on("value", (snap) => {
       const el = document.getElementById("connectionStatus");
@@ -408,6 +563,7 @@
     const studyMoveList = document.getElementById("studyMoveList");
     const studyNoteInput = document.getElementById("studyNoteInput");
     const importFenPgnInput = document.getElementById("importFenPgnInput");
+    const deleteInsideStudyBtn = document.getElementById("deleteInsideStudyBtn");
 
     let currentMode = "play";
     let activeGameId = null;
@@ -479,7 +635,7 @@
         tr.className = "lobby-row";
         const mins = Math.floor(item.time / 60);
         const sideLabel = item.hostColor === "w" ? "White" : item.hostColor === "b" ? "Black" : "Random";
-        const isMine = item.hostId === myId;
+        const isMine = item.hostId === getMyId();
 
         tr.innerHTML = `
           <td style="color:var(--text-bright); font-weight:600;">${escapeHtml(item.hostName)}</td>
@@ -511,7 +667,7 @@
         const tr = document.createElement("tr");
         tr.className = "lobby-row";
         const moveCount = item.moves ? item.moves.length : 0;
-        const isMine = item.hostId === myId;
+        const isMine = item.hostId === getMyId();
 
         tr.innerHTML = `
           <td style="color:var(--text-bright); font-weight:600;">${escapeHtml(item.title || "Untitled Study")}</td>
@@ -550,6 +706,7 @@
 
         const pref = document.getElementById("colorPref").value;
         const hostColor = pref === "random" ? (Math.random() < 0.5 ? "w" : "b") : pref;
+        const uid = getMyId();
 
         const newGameRef = db.ref("games").push();
         const gameId = newGameRef.key;
@@ -563,15 +720,15 @@
           bTime: time,
           lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
           lastMove: null,
-          white: hostColor === "w" ? { id: myId, name: getNick() } : null,
-          black: hostColor === "b" ? { id: myId, name: getNick() } : null,
+          white: hostColor === "w" ? { id: uid, name: getNick() } : null,
+          black: hostColor === "b" ? { id: uid, name: getNick() } : null,
           winner: null,
           reason: null
         });
 
         const specificLobbyRef = db.ref(`lobby/${gameId}`);
         await specificLobbyRef.set({
-          hostId: myId,
+          hostId: uid,
           hostName: getNick(),
           hostColor: pref,
           time: time,
@@ -599,14 +756,15 @@
       }
 
       const gameRef = db.ref(`games/${gameId}`);
+      const uid = getMyId();
       let assignedColor = "b";
       await gameRef.transaction((game) => {
         if (!game || game.status !== "waiting") return game;
         if (!game.white) {
-          game.white = { id: myId, name: getNick() };
+          game.white = { id: uid, name: getNick() };
           assignedColor = "w";
         } else {
-          game.black = { id: myId, name: getNick() };
+          game.black = { id: uid, name: getNick() };
           assignedColor = "b";
         }
         game.status = "playing";
@@ -660,11 +818,12 @@
       activeChatRef = db.ref(`games/${gameId}/chat`);
       activeChatRef.on("value", (snap) => {
         const msgs = snap.val();
+        const uid = getMyId();
         chatMessagesEl.innerHTML = `<div class="chat-msg system">Say hi to your opponent!</div>`;
         if (msgs) {
           Object.values(msgs).forEach((m) => {
             const div = document.createElement("div");
-            div.className = "chat-msg" + (m.senderId === myId ? " me" : "");
+            div.className = "chat-msg" + (m.senderId === uid ? " me" : "");
             div.innerHTML = `<span class="sender">${escapeHtml(m.senderName)}:</span><span>${escapeHtml(m.text)}</span>`;
             chatMessagesEl.appendChild(div);
           });
@@ -682,7 +841,7 @@
       if (!text || !activeGameId) return;
       chatInput.value = "";
       await db.ref(`games/${activeGameId}/chat`).push({
-        senderId: myId,
+        senderId: getMyId(),
         senderName: getNick(),
         text: text.substring(0, 200),
         ts: firebase.database.ServerValue.TIMESTAMP
@@ -807,7 +966,7 @@
       const startFen = new Chess().fen();
       await newStudyRef.set({
         title,
-        hostId: myId,
+        hostId: getMyId(),
         hostName: getNick(),
         startFen,
         moves: [],
@@ -843,11 +1002,21 @@
         currentStudyData = s;
         studyHeaderTitle.textContent = s.title || "Live Study";
         studyHostBadge.textContent = `Host: ${s.hostName || "User"}`;
+        deleteInsideStudyBtn.classList.toggle("hidden", s.hostId !== getMyId());
+
         const maxIdx = (s.moves ? s.moves.length : 0) - 1;
         studyStepIndex = typeof s.currentStep === "number" ? Math.min(s.currentStep, maxIdx) : maxIdx;
         syncStudyBoardToStep();
       });
     }
+
+    deleteInsideStudyBtn.onclick = async () => {
+      if (!activeStudyId) return;
+      if (confirm("Delete this study permanently?")) {
+        await db.ref(`studies/${activeStudyId}`).remove();
+        leaveBoardToLobby();
+      }
+    };
 
     function syncStudyBoardToStep() {
       if (!currentStudyData) return;
@@ -1181,7 +1350,6 @@
       }
     }
 
-    // Smooth Mouse & Touch Drag-and-Drop (supports both normal moves and premoves)
     let dragState = null;
 
     boardEl.addEventListener("pointerdown", (e) => {
