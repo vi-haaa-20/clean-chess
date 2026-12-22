@@ -128,7 +128,7 @@
     .promo-choice:hover { background: #fff3d6; transform: scale(1.07); }
 
     /* Side Panel */
-    .side-panel { width: min(90vw, 350px); background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .side-panel { width: min(90vw, 355px); background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
     .player-bar { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; background: #1e1c19; border-radius: 4px; }
     .clock { font-family: monospace; font-size: 1.25rem; font-weight: bold; color: var(--text-bright); background: #2c2a26; padding: 4px 10px; border-radius: 4px; }
     .clock.active { background: var(--accent); color: #fff; }
@@ -148,11 +148,23 @@
     .chat-input-row button { border-radius: 0; padding: 8px 14px; font-size: 0.84rem; }
 
     /* Study Specific Styles */
+    .chapter-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: #1e1c19;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 8px;
+    }
+    .chapter-row { display: flex; gap: 6px; align-items: center; }
+    .chapter-row select { flex: 1; min-width: 0; padding: 6px 8px; font-size: 0.86rem; background: #181614; }
+    .chapter-row button { padding: 6px 9px; font-size: 0.8rem; }
     .nav-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
     .nav-bar button { padding: 8px 4px; font-size: 0.9rem; background: #33302c; }
     .nav-bar button:hover { background: #46423d; }
     .move-list {
-      height: 135px;
+      height: 125px;
       overflow-y: auto;
       background: #1e1c19;
       border: 1px solid var(--border);
@@ -169,8 +181,8 @@
     .move-chip:hover { background: #33302c; }
     .move-chip.active { background: var(--accent); color: #fff; font-weight: 700; }
     .move-chip.has-note::after { content: " •"; color: #f0d9b5; }
-    .study-note-box { width: 100%; height: 68px; resize: none; font-size: 0.86rem; background: #181614; }
-    .import-box { width: 100%; height: 54px; resize: none; font-size: 0.82rem; font-family: monospace; background: #181614; }
+    .study-note-box { width: 100%; height: 64px; resize: none; font-size: 0.86rem; background: #181614; }
+    .import-box { width: 100%; height: 50px; resize: none; font-size: 0.82rem; font-family: monospace; background: #181614; }
     .study-guest-banner { padding: 8px 10px; background: #1e1c19; border-left: 3px solid #d49b38; font-size: 0.84rem; color: #e6d3b3; }
     #errorBanner { background: #6b2020; color: #ffd6d6; padding: 12px 16px; border-radius: 6px; margin-bottom: 16px; font-size: 0.9rem; }
   </style>
@@ -287,7 +299,7 @@
               <th>Study Title</th>
               <th>Host</th>
               <th>Visibility</th>
-              <th>Moves</th>
+              <th>Chapters</th>
               <th>Action</th>
             </tr>
           </thead>
@@ -350,8 +362,20 @@
           </div>
         </div>
 
+        <!-- CHAPTER SELECTOR & CONTROLS -->
+        <div class="chapter-bar">
+          <div class="chapter-row">
+            <select id="chapterSelect" title="Select Chapter"></select>
+            <button id="addChapterBtn" title="Add New Chapter">+ Chapter</button>
+          </div>
+          <div id="chapterOwnerActions" class="chapter-row">
+            <button id="renameChapterBtn" class="secondary" style="flex:1;">Rename Chapter</button>
+            <button id="deleteChapterBtn" class="danger">Delete Chapter</button>
+          </div>
+        </div>
+
         <div id="studyReadOnlyNotice" class="study-guest-banner hidden">
-          View-only mode: Only the study creator can edit moves or notes.
+          View-only mode: Only the study creator can edit chapters, moves, or notes.
         </div>
 
         <div class="nav-bar">
@@ -374,7 +398,7 @@
         </div>
 
         <div id="studyOwnerImportWrap" style="display:flex; flex-direction:column; gap:6px;">
-          <textarea id="importFenPgnInput" class="import-box" placeholder="Paste FEN or PGN here..."></textarea>
+          <textarea id="importFenPgnInput" class="import-box" placeholder="Paste FEN or PGN into current chapter..."></textarea>
           <button id="loadFenPgnBtn" class="secondary" style="padding:7px;">Load FEN / PGN</button>
         </div>
 
@@ -483,6 +507,28 @@
         await db.ref("studies/" + studyId).update({ ownerProof: proof, deleteProof: proof });
       }
       await db.ref("studies/" + studyId).remove();
+    }
+
+    // Normalizes both legacy single-chapter studies and new multi-chapter studies
+    function getNormalizedChapters(studyObj) {
+      const defaultFen = new Chess().fen();
+      if (Array.isArray(studyObj?.chapters) && studyObj.chapters.length > 0) {
+        return studyObj.chapters.map((ch, idx) => ({
+          title: ch.title || ("Chapter " + (idx + 1)),
+          startFen: ch.startFen || defaultFen,
+          moves: Array.isArray(ch.moves) ? ch.moves.slice() : [],
+          notes: ch.notes ? Object.assign({}, ch.notes) : {},
+          currentStep: typeof ch.currentStep === "number" ? ch.currentStep : ((Array.isArray(ch.moves) ? ch.moves.length : 0) - 1)
+        }));
+      }
+      const legacyMoves = Array.isArray(studyObj?.moves) ? studyObj.moves.slice() : [];
+      return [{
+        title: "Chapter 1: Main Line",
+        startFen: studyObj?.startFen || defaultFen,
+        moves: legacyMoves,
+        notes: studyObj?.notes ? Object.assign({}, studyObj.notes) : {},
+        currentStep: typeof studyObj?.currentStep === "number" ? studyObj.currentStep : (legacyMoves.length - 1)
+      }];
     }
 
     const nameInput = document.getElementById("playerName");
@@ -642,6 +688,10 @@
     const studyHeaderTitle = document.getElementById("studyHeaderTitle");
     const studyVisibilityBadge = document.getElementById("studyVisibilityBadge");
     const studyHostBadge = document.getElementById("studyHostBadge");
+    const chapterSelect = document.getElementById("chapterSelect");
+    const addChapterBtn = document.getElementById("addChapterBtn");
+    const chapterOwnerActions = document.getElementById("chapterOwnerActions");
+    const deleteChapterBtn = document.getElementById("deleteChapterBtn");
     const studyReadOnlyNotice = document.getElementById("studyReadOnlyNotice");
     const studyMoveList = document.getElementById("studyMoveList");
     const studyNoteInput = document.getElementById("studyNoteInput");
@@ -668,6 +718,7 @@
     let activeStudyId = null;
     let activeStudyRef = null;
     let currentStudyData = null;
+    let studyChapterIndex = 0;
     let studyStepIndex = -1;
     let studyOrientation = "w";
 
@@ -762,7 +813,8 @@
       entries.forEach(([studyId, item]) => {
         const tr = document.createElement("tr");
         tr.className = "lobby-row";
-        const moveCount = item.moves ? item.moves.length : 0;
+        const chapters = getNormalizedChapters(item);
+        const chapterCount = chapters.length;
         const isMine = isLoggedIn() && item.hostId === myUid;
         const isPrivate = (item.visibility || "public") === "private";
 
@@ -770,7 +822,7 @@
           '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(item.title || "Untitled Study") + '</td>' +
           '<td>' + escapeHtml(item.hostName || "Host") + '</td>' +
           '<td><span class="badge ' + (isPrivate ? "private" : "public") + '">' + (isPrivate ? "Private" : "Public") + '</span></td>' +
-          '<td>' + moveCount + ' ply</td>' +
+          '<td>' + chapterCount + (chapterCount === 1 ? ' ch' : ' chs') + '</td>' +
           '<td style="display:flex; gap:6px;">' +
             '<button class="open-study-btn" data-id="' + studyId + '">' + (isMine ? "Open Study" : "View Study") + '</button>' +
             (isMine ? '<button class="danger del-study-btn" data-id="' + studyId + '">Delete</button>' : '') +
@@ -1057,8 +1109,28 @@
       tickClocks();
     }
     // ==========================================
-    // 3. LIVE STUDY MODE HANDLERS (AUTH + PRIVACY + OWNER TOKENS)
+    // 3. MULTI-CHAPTER LIVE STUDY HANDLERS
     // ==========================================
+    function getActiveChapter() {
+      const chapters = getNormalizedChapters(currentStudyData);
+      const safeIdx = Math.max(0, Math.min(studyChapterIndex, chapters.length - 1));
+      return { chapters, chapter: chapters[safeIdx], safeIdx };
+    }
+
+    async function saveStudyChapters(updatedChapters, nextActiveChapterIdx) {
+      if (!activeStudyId || !isStudyOwner()) return;
+      const safeChIdx = Math.max(0, Math.min(nextActiveChapterIdx, updatedChapters.length - 1));
+      const activeCh = updatedChapters[safeChIdx];
+      await updateOwnedStudy(activeStudyId, {
+        chapters: updatedChapters,
+        activeChapter: safeChIdx,
+        startFen: activeCh.startFen,
+        moves: activeCh.moves,
+        notes: activeCh.notes,
+        currentStep: activeCh.currentStep
+      });
+    }
+
     document.getElementById("createStudyBtn").onclick = async () => {
       if (!isLoggedIn()) {
         openAuthModal("Please log in or register to create a chess study.");
@@ -1076,12 +1148,22 @@
       const ownerProof = await getStudyOwnerProof(studyId);
       const startFen = new Chess().fen();
 
+      const firstChapter = {
+        title: "Chapter 1: Main Line",
+        startFen,
+        moves: [],
+        notes: {},
+        currentStep: -1
+      };
+
       await newStudyRef.set({
         title,
         visibility,
         hostId: getMyId(),
         hostName: getNick(),
         ownerProof,
+        activeChapter: 0,
+        chapters: [firstChapter],
         startFen,
         moves: [],
         notes: {},
@@ -1095,9 +1177,14 @@
       if (!currentStudyData) return;
       const owner = isStudyOwner();
       const isPrivate = (currentStudyData.visibility || "public") === "private";
+      const chapters = getNormalizedChapters(currentStudyData);
 
       studyVisibilityBadge.textContent = isPrivate ? "Private" : "Public";
       studyVisibilityBadge.className = "badge " + (isPrivate ? "private" : "public");
+
+      addChapterBtn.classList.toggle("hidden", !owner);
+      chapterOwnerActions.classList.toggle("hidden", !owner);
+      deleteChapterBtn.disabled = chapters.length <= 1;
 
       studyReadOnlyNotice.classList.toggle("hidden", owner);
       studyNoteInput.readOnly = !owner;
@@ -1119,6 +1206,8 @@
       legalTargets = [];
       premove = null;
       studyOrientation = "w";
+      studyChapterIndex = 0;
+      studyStepIndex = -1;
       closePromotionModal();
 
       lobbyView.classList.add("hidden");
@@ -1141,16 +1230,94 @@
           return;
         }
 
+        const isFirstLoad = !currentStudyData;
         currentStudyData = s;
         studyHeaderTitle.textContent = s.title || "Live Study";
         studyHostBadge.textContent = "Host: " + (s.hostName || "User");
-        applyStudyPermissions();
 
-        const maxIdx = (s.moves ? s.moves.length : 0) - 1;
-        studyStepIndex = typeof s.currentStep === "number" ? Math.min(s.currentStep, maxIdx) : maxIdx;
+        const chapters = getNormalizedChapters(s);
+        if (isStudyOwner() || isFirstLoad) {
+          const remoteCh = typeof s.activeChapter === "number" ? s.activeChapter : 0;
+          studyChapterIndex = Math.max(0, Math.min(remoteCh, chapters.length - 1));
+        } else {
+          studyChapterIndex = Math.max(0, Math.min(studyChapterIndex, chapters.length - 1));
+        }
+
+        const activeCh = chapters[studyChapterIndex];
+        const maxIdx = activeCh.moves.length - 1;
+        if (isStudyOwner() || isFirstLoad) {
+          studyStepIndex = typeof activeCh.currentStep === "number" ? Math.min(activeCh.currentStep, maxIdx) : maxIdx;
+        } else {
+          studyStepIndex = Math.max(-1, Math.min(studyStepIndex, maxIdx));
+        }
+
+        applyStudyPermissions();
         syncStudyBoardToStep();
       });
     }
+
+    chapterSelect.onchange = async () => {
+      if (!activeStudyId || !currentStudyData) return;
+      const nextChIdx = parseInt(chapterSelect.value, 10) || 0;
+      const chapters = getNormalizedChapters(currentStudyData);
+      const safeIdx = Math.max(0, Math.min(nextChIdx, chapters.length - 1));
+      selectedSq = null;
+      legalTargets = [];
+
+      if (isStudyOwner()) {
+        await saveStudyChapters(chapters, safeIdx);
+      } else {
+        studyChapterIndex = safeIdx;
+        const ch = chapters[safeIdx];
+        studyStepIndex = typeof ch.currentStep === "number" ? ch.currentStep : (ch.moves.length - 1);
+        syncStudyBoardToStep();
+      }
+    };
+
+    addChapterBtn.onclick = async () => {
+      if (!activeStudyId || !currentStudyData || !isStudyOwner()) return;
+      const chapters = getNormalizedChapters(currentStudyData);
+      const defaultName = "Chapter " + (chapters.length + 1);
+      const entered = prompt("New chapter name:", defaultName);
+      if (entered === null) return;
+      const cleanTitle = (entered.trim() || defaultName).substring(0, 42);
+
+      chapters.push({
+        title: cleanTitle,
+        startFen: new Chess().fen(),
+        moves: [],
+        notes: {},
+        currentStep: -1
+      });
+      selectedSq = null;
+      legalTargets = [];
+      await saveStudyChapters(chapters, chapters.length - 1);
+    };
+
+    document.getElementById("renameChapterBtn").onclick = async () => {
+      if (!activeStudyId || !currentStudyData || !isStudyOwner()) return;
+      const { chapters, chapter, safeIdx } = getActiveChapter();
+      const entered = prompt("Rename chapter:", chapter.title);
+      if (entered === null) return;
+      const cleanTitle = (entered.trim() || chapter.title).substring(0, 42);
+      chapters[safeIdx].title = cleanTitle;
+      await saveStudyChapters(chapters, safeIdx);
+    };
+
+    deleteChapterBtn.onclick = async () => {
+      if (!activeStudyId || !currentStudyData || !isStudyOwner()) return;
+      const { chapters, chapter, safeIdx } = getActiveChapter();
+      if (chapters.length <= 1) {
+        alert("A study must have at least one chapter.");
+        return;
+      }
+      if (!confirm('Delete "' + chapter.title + '"?')) return;
+      chapters.splice(safeIdx, 1);
+      const nextIdx = Math.max(0, safeIdx - 1);
+      selectedSq = null;
+      legalTargets = [];
+      await saveStudyChapters(chapters, nextIdx);
+    };
 
     toggleVisibilityBtn.onclick = async () => {
       if (!activeStudyId || !isStudyOwner()) return;
@@ -1160,7 +1327,7 @@
 
     deleteInsideStudyBtn.onclick = async () => {
       if (!activeStudyId || !isStudyOwner()) return;
-      if (confirm("Delete this study permanently?")) {
+      if (confirm("Delete this entire study permanently?")) {
         await deleteOwnedStudy(activeStudyId);
         leaveBoardToLobby();
       }
@@ -1168,8 +1335,20 @@
 
     function syncStudyBoardToStep() {
       if (!currentStudyData) return;
-      const moves = currentStudyData.moves || [];
-      chess = new Chess(currentStudyData.startFen || undefined);
+      const { chapters, chapter, safeIdx } = getActiveChapter();
+      studyChapterIndex = safeIdx;
+
+      chapterSelect.innerHTML = "";
+      chapters.forEach((ch, idx) => {
+        const opt = document.createElement("option");
+        opt.value = String(idx);
+        opt.textContent = (idx + 1) + ". " + ch.title;
+        if (idx === safeIdx) opt.selected = true;
+        chapterSelect.appendChild(opt);
+      });
+
+      const moves = chapter.moves || [];
+      chess = new Chess(chapter.startFen || undefined);
       let lastMoveObj = null;
 
       for (let i = 0; i <= studyStepIndex && i < moves.length; i++) {
@@ -1192,27 +1371,29 @@
           studyMoveList.appendChild(numSpan);
         }
         const chip = document.createElement("span");
-        const hasNote = currentStudyData.notes && currentStudyData.notes[String(idx)];
+        const hasNote = chapter.notes && chapter.notes[String(idx)];
         chip.className = "move-chip" + (idx === studyStepIndex ? " active" : "") + (hasNote ? " has-note" : "");
         chip.textContent = san;
         chip.onclick = () => setStudyStep(idx);
         studyMoveList.appendChild(chip);
       });
 
-      const notesMap = currentStudyData.notes || {};
+      const notesMap = chapter.notes || {};
       studyNoteInput.value = notesMap[String(studyStepIndex)] || "";
       renderBoard(lastMoveObj, studyOrientation);
     }
 
     async function setStudyStep(idx) {
       if (!activeStudyId || !currentStudyData) return;
-      const maxIdx = (currentStudyData.moves ? currentStudyData.moves.length : 0) - 1;
+      const { chapters, chapter, safeIdx } = getActiveChapter();
+      const maxIdx = chapter.moves.length - 1;
       const clamped = Math.max(-1, Math.min(idx, maxIdx));
       selectedSq = null;
       legalTargets = [];
 
       if (isStudyOwner()) {
-        await updateOwnedStudy(activeStudyId, { currentStep: clamped });
+        chapters[safeIdx].currentStep = clamped;
+        await saveStudyChapters(chapters, safeIdx);
       } else {
         studyStepIndex = clamped;
         syncStudyBoardToStep();
@@ -1222,7 +1403,10 @@
     document.getElementById("navStartBtn").onclick = () => setStudyStep(-1);
     document.getElementById("navPrevBtn").onclick = () => setStudyStep(studyStepIndex - 1);
     document.getElementById("navNextBtn").onclick = () => setStudyStep(studyStepIndex + 1);
-    document.getElementById("navEndBtn").onclick = () => setStudyStep((currentStudyData?.moves?.length || 0) - 1);
+    document.getElementById("navEndBtn").onclick = () => {
+      const { chapter } = getActiveChapter();
+      setStudyStep(chapter.moves.length - 1);
+    };
     document.getElementById("flipStudyBtn").onclick = () => {
       studyOrientation = studyOrientation === "w" ? "b" : "w";
       syncStudyBoardToStep();
@@ -1230,17 +1414,22 @@
 
     document.getElementById("saveNoteBtn").onclick = async () => {
       if (!activeStudyId || !isStudyOwner()) return;
+      const { chapters, safeIdx } = getActiveChapter();
       const noteText = studyNoteInput.value.trim();
-      const updatedNotes = Object.assign({}, currentStudyData.notes || {});
+      const updatedNotes = Object.assign({}, chapters[safeIdx].notes || {});
       if (noteText) updatedNotes[String(studyStepIndex)] = noteText;
       else delete updatedNotes[String(studyStepIndex)];
-      await updateOwnedStudy(activeStudyId, { notes: updatedNotes });
+      chapters[safeIdx].notes = updatedNotes;
+      await saveStudyChapters(chapters, safeIdx);
     };
 
     document.getElementById("truncateStudyBtn").onclick = async () => {
       if (!activeStudyId || !currentStudyData || !isStudyOwner()) return;
-      const trimmedMoves = (currentStudyData.moves || []).slice(0, studyStepIndex + 1);
-      await updateOwnedStudy(activeStudyId, { moves: trimmedMoves, currentStep: trimmedMoves.length - 1 });
+      const { chapters, safeIdx } = getActiveChapter();
+      const trimmedMoves = chapters[safeIdx].moves.slice(0, studyStepIndex + 1);
+      chapters[safeIdx].moves = trimmedMoves;
+      chapters[safeIdx].currentStep = trimmedMoves.length - 1;
+      await saveStudyChapters(chapters, safeIdx);
     };
 
     document.getElementById("loadFenPgnBtn").onclick = async () => {
@@ -1248,9 +1437,15 @@
       const raw = importFenPgnInput.value.trim();
       if (!raw) return;
 
+      const { chapters, safeIdx } = getActiveChapter();
+
       const testChess = new Chess();
       if (testChess.load(raw)) {
-        await updateOwnedStudy(activeStudyId, { startFen: testChess.fen(), moves: [], notes: {}, currentStep: -1 });
+        chapters[safeIdx].startFen = testChess.fen();
+        chapters[safeIdx].moves = [];
+        chapters[safeIdx].notes = {};
+        chapters[safeIdx].currentStep = -1;
+        await saveStudyChapters(chapters, safeIdx);
         importFenPgnInput.value = "";
         return;
       }
@@ -1259,7 +1454,15 @@
       if (pgnChess.load_pgn(raw, { sloppy: true })) {
         const hist = pgnChess.history();
         const headerFen = pgnChess.header().FEN || new Chess().fen();
-        await updateOwnedStudy(activeStudyId, { startFen: headerFen, moves: hist, notes: {}, currentStep: hist.length - 1 });
+        const pgnEvent = pgnChess.header().Event;
+        if (pgnEvent && pgnEvent !== "?" && chapters[safeIdx].title.startsWith("Chapter ")) {
+          chapters[safeIdx].title = pgnEvent.substring(0, 42);
+        }
+        chapters[safeIdx].startFen = headerFen;
+        chapters[safeIdx].moves = hist;
+        chapters[safeIdx].notes = {};
+        chapters[safeIdx].currentStep = hist.length - 1;
+        await saveStudyChapters(chapters, safeIdx);
         importFenPgnInput.value = "";
         return;
       }
@@ -1268,10 +1471,12 @@
 
     document.getElementById("copyPgnBtn").onclick = () => {
       if (!currentStudyData) return;
-      const exportChess = new Chess(currentStudyData.startFen || undefined);
-      (currentStudyData.moves || []).forEach(m => exportChess.move(m));
+      const { chapter } = getActiveChapter();
+      const exportChess = new Chess(chapter.startFen || undefined);
+      exportChess.header("Event", chapter.title);
+      (chapter.moves || []).forEach(m => exportChess.move(m));
       navigator.clipboard?.writeText(exportChess.pgn());
-      alert("PGN copied to clipboard!");
+      alert("Chapter PGN copied to clipboard!");
     };
 
     document.getElementById("leaveStudyBtn").onclick = () => leaveBoardToLobby();
@@ -1398,12 +1603,12 @@
 
       if (currentMode === "study") {
         if (!isStudyOwner()) return;
-        const baseMoves = (currentStudyData.moves || []).slice(0, studyStepIndex + 1);
+        const { chapters, safeIdx } = getActiveChapter();
+        const baseMoves = chapters[safeIdx].moves.slice(0, studyStepIndex + 1);
         baseMoves.push(move.san);
-        await updateOwnedStudy(activeStudyId, {
-          moves: baseMoves,
-          currentStep: baseMoves.length - 1
-        });
+        chapters[safeIdx].moves = baseMoves;
+        chapters[safeIdx].currentStep = baseMoves.length - 1;
+        await saveStudyChapters(chapters, safeIdx);
         return;
       }
 
@@ -1501,8 +1706,9 @@
 
       if (currentMode === "play") renderBoard(currentGameData.lastMove, myColor);
       else {
-        const moves = currentStudyData.moves || [];
-        const tempChess = new Chess(currentStudyData.startFen || undefined);
+        const { chapter } = getActiveChapter();
+        const moves = chapter.moves || [];
+        const tempChess = new Chess(chapter.startFen || undefined);
         let lastM = null;
         for (let i = 0; i <= studyStepIndex && i < moves.length; i++) {
           const m = tempChess.move(moves[i]);
