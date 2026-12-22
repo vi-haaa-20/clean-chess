@@ -399,7 +399,7 @@
     });
   }
 
-  async function hashPasswordSha1(text) {
+  async function hashSha1(text) {
     const encoder = new TextEncoder();
     const data = encoder.encode(text);
     const hashBuffer = await crypto.subtle.digest("SHA-1", data);
@@ -452,8 +452,38 @@
     }
 
     let loggedInUser = localStorage.getItem("chess_logged_user") || null;
+    let storedPassHash = localStorage.getItem("chess_pass_hash") || "";
     const isLoggedIn = () => Boolean(loggedInUser);
     const getMyId = () => loggedInUser ? ("u_" + loggedInUser.toLowerCase()) : guestId;
+
+    async function getStudyOwnerProof(studyId) {
+      if (!loggedInUser) return "";
+      let pHash = storedPassHash;
+      if (!pHash) {
+        const snap = await db.ref("users/" + loggedInUser.toLowerCase()).once("value");
+        pHash = snap.val()?.hash || "";
+        if (pHash) {
+          storedPassHash = pHash;
+          localStorage.setItem("chess_pass_hash", pHash);
+        }
+      }
+      return await hashSha1(studyId + ":" + pHash);
+    }
+
+    async function updateOwnedStudy(studyId, patch) {
+      const proof = await getStudyOwnerProof(studyId);
+      const payload = Object.assign({}, patch);
+      if (proof) payload.ownerProof = proof;
+      await db.ref("studies/" + studyId).update(payload);
+    }
+
+    async function deleteOwnedStudy(studyId) {
+      const proof = await getStudyOwnerProof(studyId);
+      if (proof) {
+        await db.ref("studies/" + studyId).update({ ownerProof: proof, deleteProof: proof });
+      }
+      await db.ref("studies/" + studyId).remove();
+    }
 
     const nameInput = document.getElementById("playerName");
     const loggedUserBadge = document.getElementById("loggedUserBadge");
@@ -523,7 +553,9 @@
 
     logoutBtn.onclick = () => {
       loggedInUser = null;
+      storedPassHash = "";
       localStorage.removeItem("chess_logged_user");
+      localStorage.removeItem("chess_pass_hash");
       refreshAuthUI();
     };
 
@@ -546,7 +578,7 @@
 
       try {
         const key = rawUser.toLowerCase();
-        const passHash = await hashPasswordSha1(rawPass);
+        const passHash = await hashSha1(rawPass);
         const userRef = db.ref("users/" + key);
         const snap = await userRef.once("value");
 
@@ -567,7 +599,9 @@
           loggedInUser = rawUser;
         }
 
+        storedPassHash = passHash;
         localStorage.setItem("chess_logged_user", loggedInUser);
+        localStorage.setItem("chess_pass_hash", passHash);
         refreshAuthUI();
         authModal.classList.add("hidden");
       } catch (err) {
@@ -745,7 +779,7 @@
       });
 
       document.querySelectorAll(".open-study-btn").forEach(btn => btn.onclick = () => enterStudy(btn.dataset.id));
-      document.querySelectorAll(".del-study-btn").forEach(btn => btn.onclick = () => db.ref("studies/" + btn.dataset.id).remove());
+      document.querySelectorAll(".del-study-btn").forEach(btn => btn.onclick = () => deleteOwnedStudy(btn.dataset.id));
     }
 
     db.ref("studies").on("value", (snapshot) => {
@@ -1023,7 +1057,7 @@
       tickClocks();
     }
     // ==========================================
-    // 3. LIVE STUDY MODE HANDLERS (AUTH + PRIVACY)
+    // 3. LIVE STUDY MODE HANDLERS (AUTH + PRIVACY + OWNER TOKENS)
     // ==========================================
     document.getElementById("createStudyBtn").onclick = async () => {
       if (!isLoggedIn()) {
@@ -1038,19 +1072,23 @@
       titleInput.value = "";
 
       const newStudyRef = db.ref("studies").push();
+      const studyId = newStudyRef.key;
+      const ownerProof = await getStudyOwnerProof(studyId);
       const startFen = new Chess().fen();
+
       await newStudyRef.set({
         title,
         visibility,
         hostId: getMyId(),
         hostName: getNick(),
+        ownerProof,
         startFen,
         moves: [],
         notes: {},
         currentStep: -1,
         createdAt: firebase.database.ServerValue.TIMESTAMP
       });
-      enterStudy(newStudyRef.key);
+      enterStudy(studyId);
     };
 
     function applyStudyPermissions() {
@@ -1117,13 +1155,13 @@
     toggleVisibilityBtn.onclick = async () => {
       if (!activeStudyId || !isStudyOwner()) return;
       const nextVis = (currentStudyData.visibility || "public") === "private" ? "public" : "private";
-      await db.ref("studies/" + activeStudyId).update({ visibility: nextVis });
+      await updateOwnedStudy(activeStudyId, { visibility: nextVis });
     };
 
     deleteInsideStudyBtn.onclick = async () => {
       if (!activeStudyId || !isStudyOwner()) return;
       if (confirm("Delete this study permanently?")) {
-        await db.ref("studies/" + activeStudyId).remove();
+        await deleteOwnedStudy(activeStudyId);
         leaveBoardToLobby();
       }
     };
@@ -1174,7 +1212,7 @@
       legalTargets = [];
 
       if (isStudyOwner()) {
-        await db.ref("studies/" + activeStudyId).update({ currentStep: clamped });
+        await updateOwnedStudy(activeStudyId, { currentStep: clamped });
       } else {
         studyStepIndex = clamped;
         syncStudyBoardToStep();
@@ -1193,13 +1231,16 @@
     document.getElementById("saveNoteBtn").onclick = async () => {
       if (!activeStudyId || !isStudyOwner()) return;
       const noteText = studyNoteInput.value.trim();
-      await db.ref("studies/" + activeStudyId + "/notes/" + String(studyStepIndex)).set(noteText || null);
+      const updatedNotes = Object.assign({}, currentStudyData.notes || {});
+      if (noteText) updatedNotes[String(studyStepIndex)] = noteText;
+      else delete updatedNotes[String(studyStepIndex)];
+      await updateOwnedStudy(activeStudyId, { notes: updatedNotes });
     };
 
     document.getElementById("truncateStudyBtn").onclick = async () => {
       if (!activeStudyId || !currentStudyData || !isStudyOwner()) return;
       const trimmedMoves = (currentStudyData.moves || []).slice(0, studyStepIndex + 1);
-      await db.ref("studies/" + activeStudyId).update({ moves: trimmedMoves, currentStep: trimmedMoves.length - 1 });
+      await updateOwnedStudy(activeStudyId, { moves: trimmedMoves, currentStep: trimmedMoves.length - 1 });
     };
 
     document.getElementById("loadFenPgnBtn").onclick = async () => {
@@ -1209,7 +1250,7 @@
 
       const testChess = new Chess();
       if (testChess.load(raw)) {
-        await db.ref("studies/" + activeStudyId).update({ startFen: testChess.fen(), moves: [], notes: {}, currentStep: -1 });
+        await updateOwnedStudy(activeStudyId, { startFen: testChess.fen(), moves: [], notes: {}, currentStep: -1 });
         importFenPgnInput.value = "";
         return;
       }
@@ -1218,7 +1259,7 @@
       if (pgnChess.load_pgn(raw, { sloppy: true })) {
         const hist = pgnChess.history();
         const headerFen = pgnChess.header().FEN || new Chess().fen();
-        await db.ref("studies/" + activeStudyId).update({ startFen: headerFen, moves: hist, notes: {}, currentStep: hist.length - 1 });
+        await updateOwnedStudy(activeStudyId, { startFen: headerFen, moves: hist, notes: {}, currentStep: hist.length - 1 });
         importFenPgnInput.value = "";
         return;
       }
@@ -1359,7 +1400,7 @@
         if (!isStudyOwner()) return;
         const baseMoves = (currentStudyData.moves || []).slice(0, studyStepIndex + 1);
         baseMoves.push(move.san);
-        await db.ref("studies/" + activeStudyId).update({
+        await updateOwnedStudy(activeStudyId, {
           moves: baseMoves,
           currentStep: baseMoves.length - 1
         });
