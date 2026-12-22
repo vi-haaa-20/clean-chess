@@ -28,6 +28,7 @@
     input, select, button, textarea { padding: 9px 12px; border-radius: 4px; border: 1px solid var(--border); background: #1e1c19; color: var(--text-bright); font-size: 0.92rem; }
     button { background: var(--accent); border: none; font-weight: 600; cursor: pointer; transition: background 0.15s; }
     button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
     button.secondary { background: #3c3934; }
     button.secondary:hover { background: #4d4943; }
     button.danger { background: #a83232; }
@@ -37,6 +38,8 @@
     th { color: #8c8a86; font-size: 0.82rem; text-transform: uppercase; }
     tr.lobby-row:hover { background: var(--panel-hover); }
     .badge { padding: 4px 9px; border-radius: 4px; font-size: 0.8rem; background: #383531; color: var(--text-bright); }
+    .badge.private { background: #6b3a1e; color: #ffdcb8; }
+    .badge.public { background: #264d2b; color: #c8f5ce; }
     .hidden { display: none !important; }
 
     /* Auth Modal */
@@ -168,6 +171,7 @@
     .move-chip.has-note::after { content: " •"; color: #f0d9b5; }
     .study-note-box { width: 100%; height: 68px; resize: none; font-size: 0.86rem; background: #181614; }
     .import-box { width: 100%; height: 54px; resize: none; font-size: 0.82rem; font-family: monospace; background: #181614; }
+    .study-guest-banner { padding: 8px 10px; background: #1e1c19; border-left: 3px solid #d49b38; font-size: 0.84rem; color: #e6d3b3; }
     #errorBanner { background: #6b2020; color: #ffd6d6; padding: 12px 16px; border-radius: 6px; margin-bottom: 16px; font-size: 0.9rem; }
   </style>
 </head>
@@ -191,7 +195,7 @@
       <h3>Account Login or Register</h3>
       <button id="closeAuthModalBtn" class="secondary" style="padding:4px 10px;">&times;</button>
     </div>
-    <p style="font-size:0.84rem; color:#9c9a96;">No email required. If the username is new, it registers automatically; if it exists, it logs you in.</p>
+    <p id="authModalSubtext" style="font-size:0.84rem; color:#9c9a96;">No email required. If the username is new, it registers automatically; if it exists, it logs you in.</p>
     <input type="text" id="authUsername" placeholder="Username (letters, numbers, _)" maxlength="18" autocomplete="username" />
     <input type="password" id="authPassword" placeholder="Password (min 4 characters)" maxlength="40" autocomplete="current-password" />
     <div id="authErrorMsg" class="auth-error hidden"></div>
@@ -261,25 +265,34 @@
     <!-- STUDY TAB -->
     <div id="studyTabSection" class="hidden">
       <div class="card">
-        <div class="controls-row">
-          <input type="text" id="studyTitleInput" placeholder="Study Title (e.g., Sicilian Najdorf)" maxlength="36" style="flex:1; min-width:200px;" />
+        <div id="studyCreateControls" class="controls-row">
+          <input type="text" id="studyTitleInput" placeholder="Study Title (e.g., Sicilian Najdorf)" maxlength="36" style="flex:1; min-width:180px;" />
+          <select id="studyVisibilitySelect" title="Study Visibility">
+            <option value="public" selected>Public (Everyone can view)</option>
+            <option value="private">Private (Only you)</option>
+          </select>
           <button id="createStudyBtn">+ Create Live Study</button>
+        </div>
+        <div id="studyGuestLoginPrompt" class="controls-row hidden" style="justify-content:space-between;">
+          <span style="font-size:0.9rem; color:#d8d5d0;">Guests can browse and view all <b>Public</b> studies. Log in or register to create your own public or private studies.</span>
+          <button id="studyPromptLoginBtn" style="padding:7px 14px;">Login to Create Study</button>
         </div>
       </div>
 
       <div class="card">
-        <h2 style="color: var(--text-bright); font-size: 1.02rem;">Active Live Studies (Click to Open)</h2>
+        <h2 style="color: var(--text-bright); font-size: 1.02rem;">Live Studies (Click to Open)</h2>
         <table>
           <thead>
             <tr>
               <th>Study Title</th>
               <th>Host</th>
+              <th>Visibility</th>
               <th>Moves</th>
               <th>Action</th>
             </tr>
           </thead>
           <tbody id="studyTableBody">
-            <tr><td colspan="4" style="text-align:center; padding: 24px;">No live studies yet. Create one above!</td></tr>
+            <tr><td colspan="5" style="text-align:center; padding: 24px;">No visible studies yet.</td></tr>
           </tbody>
         </table>
       </div>
@@ -329,9 +342,16 @@
 
       <!-- LIVE STUDY SIDE PANEL -->
       <div id="studySidePanel" class="side-panel hidden">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
           <strong id="studyHeaderTitle" style="color:var(--text-bright); font-size:1rem;">Study</strong>
-          <span id="studyHostBadge" class="badge">Live</span>
+          <div style="display:flex; gap:5px; align-items:center;">
+            <span id="studyVisibilityBadge" class="badge public">Public</span>
+            <span id="studyHostBadge" class="badge">Live</span>
+          </div>
+        </div>
+
+        <div id="studyReadOnlyNotice" class="study-guest-banner hidden">
+          View-only mode: Only the study creator can edit moves or notes.
         </div>
 
         <div class="nav-bar">
@@ -347,20 +367,22 @@
         <div style="display:flex; flex-direction:column; gap:6px;">
           <label style="font-size:0.78rem; text-transform:uppercase; color:#8c8a86;">Move Annotation / Note</label>
           <textarea id="studyNoteInput" class="study-note-box" placeholder="Write notes for this move (syncs live)..."></textarea>
-          <div style="display:flex; gap:6px;">
+          <div id="studyOwnerNoteBtns" style="display:flex; gap:6px;">
             <button id="saveNoteBtn" style="flex:1; padding:7px;">Save Note</button>
             <button id="truncateStudyBtn" class="danger" style="padding:7px;" title="Delete moves after current position">Trim After</button>
           </div>
         </div>
 
-        <div style="display:flex; flex-direction:column; gap:6px;">
+        <div id="studyOwnerImportWrap" style="display:flex; flex-direction:column; gap:6px;">
           <textarea id="importFenPgnInput" class="import-box" placeholder="Paste FEN or PGN here..."></textarea>
-          <div style="display:flex; gap:6px;">
-            <button id="loadFenPgnBtn" class="secondary" style="flex:1; padding:7px;">Load FEN / PGN</button>
-            <button id="copyPgnBtn" class="secondary" style="padding:7px;">Copy PGN</button>
-            <button id="deleteInsideStudyBtn" class="danger hidden" style="padding:7px;">Delete</button>
-            <button id="leaveStudyBtn" class="secondary" style="padding:7px;">Lobby</button>
-          </div>
+          <button id="loadFenPgnBtn" class="secondary" style="padding:7px;">Load FEN / PGN</button>
+        </div>
+
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button id="toggleVisibilityBtn" class="secondary hidden" style="flex:1; padding:7px;">Make Private</button>
+          <button id="copyPgnBtn" class="secondary" style="flex:1; padding:7px;">Copy PGN</button>
+          <button id="deleteInsideStudyBtn" class="danger hidden" style="padding:7px;">Delete</button>
+          <button id="leaveStudyBtn" class="secondary" style="padding:7px;">Lobby</button>
         </div>
       </div>
     </div>
@@ -430,7 +452,8 @@
       localStorage.setItem("chess_guest_id", guestId);
     }
 
-    let loggedInUser = localStorage.getItem("chess_logged_user") || null; // display username
+    let loggedInUser = localStorage.getItem("chess_logged_user") || null;
+    const isLoggedIn = () => Boolean(loggedInUser);
     const getMyId = () => loggedInUser ? ("u_" + loggedInUser.toLowerCase()) : guestId;
 
     const nameInput = document.getElementById("playerName");
@@ -438,9 +461,14 @@
     const openAuthModalBtn = document.getElementById("openAuthModalBtn");
     const logoutBtn = document.getElementById("logoutBtn");
     const authModal = document.getElementById("authModal");
+    const authModalSubtext = document.getElementById("authModalSubtext");
     const authUsernameInput = document.getElementById("authUsername");
     const authPasswordInput = document.getElementById("authPassword");
     const authErrorMsg = document.getElementById("authErrorMsg");
+
+    const studyCreateControls = document.getElementById("studyCreateControls");
+    const studyGuestLoginPrompt = document.getElementById("studyGuestLoginPrompt");
+    let latestStudiesSnapshot = {};
 
     nameInput.value = localStorage.getItem("chess_nick") || ("Guest_" + Math.floor(100 + Math.random() * 900));
     nameInput.addEventListener("change", () => {
@@ -449,6 +477,15 @@
 
     const getNick = () => loggedInUser ? loggedInUser : (nameInput.value.trim() || "Guest").substring(0, 18);
 
+    function openAuthModal(customSubtext) {
+      authErrorMsg.classList.add("hidden");
+      authModalSubtext.textContent = customSubtext || "No email required. If the username is new, it registers automatically; if it exists, it logs you in.";
+      authUsernameInput.value = "";
+      authPasswordInput.value = "";
+      authModal.classList.remove("hidden");
+      authUsernameInput.focus();
+    }
+
     function refreshAuthUI() {
       if (loggedInUser) {
         nameInput.classList.add("hidden");
@@ -456,21 +493,31 @@
         loggedUserBadge.classList.remove("hidden");
         openAuthModalBtn.classList.add("hidden");
         logoutBtn.classList.remove("hidden");
+
+        studyCreateControls.classList.remove("hidden");
+        studyGuestLoginPrompt.classList.add("hidden");
       } else {
         nameInput.classList.remove("hidden");
         loggedUserBadge.classList.add("hidden");
         openAuthModalBtn.classList.remove("hidden");
         logoutBtn.classList.add("hidden");
+
+        studyCreateControls.classList.add("hidden");
+        studyGuestLoginPrompt.classList.remove("hidden");
+      }
+      renderStudiesTable(latestStudiesSnapshot);
+      if (currentMode === "study" && currentStudyData) {
+        if (currentStudyData.visibility === "private" && currentStudyData.hostId !== getMyId()) {
+          leaveBoardToLobby();
+          return;
+        }
+        applyStudyPermissions();
       }
     }
-    refreshAuthUI();
 
-    openAuthModalBtn.onclick = () => {
-      authErrorMsg.classList.add("hidden");
-      authUsernameInput.value = "";
-      authPasswordInput.value = "";
-      authModal.classList.remove("hidden");
-      authUsernameInput.focus();
+    openAuthModalBtn.onclick = () => openAuthModal();
+    document.getElementById("studyPromptLoginBtn").onclick = () => {
+      openAuthModal("Log in or create a free account to build and save public or private chess studies.");
     };
     document.getElementById("closeAuthModalBtn").onclick = () => authModal.classList.add("hidden");
     document.getElementById("continueGuestBtn").onclick = () => authModal.classList.add("hidden");
@@ -486,7 +533,7 @@
       const rawPass = authPasswordInput.value;
       authErrorMsg.classList.add("hidden");
 
-      if (!/^[a-zA-Z0-9_]{3,18}$/.test(rawUser)) {
+      if (!/^[a-zA-Z0-9_]{3,18}\$/.test(rawUser)) {
         authErrorMsg.textContent = "Username must be 3–18 characters (letters, numbers, or _).";
         authErrorMsg.classList.remove("hidden");
         return;
@@ -500,7 +547,7 @@
       try {
         const key = rawUser.toLowerCase();
         const passHash = await hashPasswordSha1(rawPass);
-        const userRef = db.ref(`users/${key}`);
+        const userRef = db.ref(`users/\${key}`);
         const snap = await userRef.once("value");
 
         if (snap.exists()) {
@@ -559,10 +606,15 @@
 
     const studySidePanel = document.getElementById("studySidePanel");
     const studyHeaderTitle = document.getElementById("studyHeaderTitle");
+    const studyVisibilityBadge = document.getElementById("studyVisibilityBadge");
     const studyHostBadge = document.getElementById("studyHostBadge");
+    const studyReadOnlyNotice = document.getElementById("studyReadOnlyNotice");
     const studyMoveList = document.getElementById("studyMoveList");
     const studyNoteInput = document.getElementById("studyNoteInput");
+    const studyOwnerNoteBtns = document.getElementById("studyOwnerNoteBtns");
+    const studyOwnerImportWrap = document.getElementById("studyOwnerImportWrap");
     const importFenPgnInput = document.getElementById("importFenPgnInput");
+    const toggleVisibilityBtn = document.getElementById("toggleVisibilityBtn");
     const deleteInsideStudyBtn = document.getElementById("deleteInsideStudyBtn");
 
     let currentMode = "play";
@@ -584,6 +636,10 @@
     let currentStudyData = null;
     let studyStepIndex = -1;
     let studyOrientation = "w";
+
+    const isStudyOwner = () => Boolean(currentStudyData && isLoggedIn() && currentStudyData.hostId === getMyId());
+
+    refreshAuthUI();
 
     timeControlSelect.onchange = () => {
       customTimeWrap.classList.toggle("hidden", timeControlSelect.value !== "custom");
@@ -638,10 +694,10 @@
         const isMine = item.hostId === getMyId();
 
         tr.innerHTML = `
-          <td style="color:var(--text-bright); font-weight:600;">${escapeHtml(item.hostName)}</td>
-          <td><span class="badge">${sideLabel}</span></td>
-          <td>${mins}+${item.inc || 0}</td>
-          <td>${isMine
+          <td style="color:var(--text-bright); font-weight:600;">\${escapeHtml(item.hostName)}</td>
+          <td><span class="badge">\${sideLabel}</span></td>
+          <td>mins+{item.inc || 0}</td>
+          <td>\${isMine
             ? `<button class="danger cancel-btn" data-id="${gameId}">Cancel</button>`
             : `<button class="join-btn" data-id="${gameId}">Join Game</button>`
           }</td>
@@ -653,13 +709,20 @@
       document.querySelectorAll(".cancel-btn").forEach(btn => btn.onclick = () => cancelMyLobbyGame(btn.dataset.id));
     });
 
-    db.ref("studies").on("value", (snapshot) => {
-      const data = snapshot.val() || {};
-      const entries = Object.entries(data);
+    function renderStudiesTable(data) {
+      const myUid = getMyId();
+      const entries = Object.entries(data || {}).filter(([, item]) => {
+        const vis = item.visibility || "public";
+        if (vis === "private") {
+          return isLoggedIn() && item.hostId === myUid;
+        }
+        return true;
+      });
+
       studyTableBody.innerHTML = "";
 
       if (entries.length === 0) {
-        studyTableBody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding: 24px;">No live studies yet. Create one above!</td></tr>`;
+        studyTableBody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding: 24px;">No visible studies yet.</td></tr>`;
         return;
       }
 
@@ -667,66 +730,24 @@
         const tr = document.createElement("tr");
         tr.className = "lobby-row";
         const moveCount = item.moves ? item.moves.length : 0;
-        const isMine = item.hostId === getMyId();
+        const isMine = isLoggedIn() && item.hostId === myUid;
+        const isPrivate = (item.visibility || "public") === "private";
 
         tr.innerHTML = `
-          <td style="color:var(--text-bright); font-weight:600;">${escapeHtml(item.title || "Untitled Study")}</td>
-          <td>${escapeHtml(item.hostName || "Host")}</td>
-          <td>${moveCount} ply</td>
+          <td style="color:var(--text-bright); font-weight:600;">\${escapeHtml(item.title || "Untitled Study")}</td>
+          <td>\${escapeHtml(item.hostName || "Host")}</td>
+          <td><span class="badge isPrivate ? "private" : "public"">{isPrivate ? "Private" : "Public"}</span></td>
+          <td>\${moveCount} ply</td>
           <td style="display:flex; gap:6px;">
-            <button class="open-study-btn" data-id="${studyId}">Open Study</button>
-            ${isMine ? `<button class="danger del-study-btn" data-id="${studyId}">Delete</button>` : ""}
+            <button class="open-study-btn" data-id="studyId">{isMine ? "Open Study" : "View Study"}</button>
+            \${isMine ? `<button class="danger del-study-btn" data-id="${studyId}">Delete</button>` : ""}
           </td>
         `;
         studyTableBody.appendChild(tr);
       });
 
       document.querySelectorAll(".open-study-btn").forEach(btn => btn.onclick = () => enterStudy(btn.dataset.id));
-      document.querySelectorAll(".del-study-btn").forEach(btn => btn.onclick = () => db.ref(`studies/${btn.dataset.id}`).remove());
-    });
-
-    // ==========================================
-    // 2. PLAY MODE HANDLERS
-    // ==========================================
-    document.getElementById("createGameBtn").onclick = async () => {
-      try {
-        let time = 300;
-        let inc = 0;
-
-        if (timeControlSelect.value === "custom") {
-          const m = Math.max(1, Math.min(180, parseInt(document.getElementById("customMins").value, 10) || 5));
-          const s = Math.max(0, Math.min(60, parseInt(document.getElementById("customInc").value, 10) || 0));
-          time = m * 60;
-          inc = s;
-        } else {
-          const parts = timeControlSelect.value.split("|");
-          time = parseInt(parts[0], 10);
-          inc = parseInt(parts[1], 10) || 0;
-        }
-
-        const pref = document.getElementById("colorPref").value;
-        const hostColor = pref === "random" ? (Math.random() < 0.5 ? "w" : "b") : pref;
-        const uid = getMyId();
-
-        const newGameRef = db.ref("games").push();
-        const gameId = newGameRef.key;
-
-        await newGameRef.set({
-          status: "waiting",
-          fen: new Chess().fen(),
-          timeControl: time,
-          inc: inc,
-          wTime: time,
-          bTime: time,
-          lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
-          lastMove: null,
-          white: hostColor === "w" ? { id: uid, name: getNick() } : null,
-          black: hostColor === "b" ? { id: uid, name: getNick() } : null,
-          winner: null,
-          reason: null
-        });
-
-        const specificLobbyRef = db.ref(`lobby/${gameId}`);
+      document.querySelectorAll(".del-study-btn").forEach(btn => btn.onclick = () => db.ref(`studies/\({btn.dataset.id}`).remove()); }  db.ref("studies").on("value", (snapshot) => { latestStudiesSnapshot = snapshot.val() \vert{}\vert{} {}; renderStudiesTable(latestStudiesSnapshot); });  // ========================================== // 2. PLAY MODE HANDLERS // ========================================== document.getElementById("createGameBtn").onclick = async () => { try { let time = 300; let inc = 0;  if (timeControlSelect.value === "custom") { const m = Math.max(1, Math.min(180, parseInt(document.getElementById("customMins").value, 10) \vert{}\vert{} 5)); const s = Math.max(0, Math.min(60, parseInt(document.getElementById("customInc").value, 10) \vert{}\vert{} 0)); time = m * 60; inc = s; } else { const parts = timeControlSelect.value.split("\vert{}"); time = parseInt(parts[0], 10); inc = parseInt(parts[1], 10) \vert{}\vert{} 0; }  const pref = document.getElementById("colorPref").value; const hostColor = pref === "random" ? (Math.random() < 0.5 ? "w" : "b") : pref; const uid = getMyId();  const newGameRef = db.ref("games").push(); const gameId = newGameRef.key;  await newGameRef.set({ status: "waiting", fen: new Chess().fen(), timeControl: time, inc: inc, wTime: time, bTime: time, lastMoveAt: firebase.database.ServerValue.TIMESTAMP, lastMove: null, white: hostColor === "w" ? { id: uid, name: getNick() } : null, black: hostColor === "b" ? { id: uid, name: getNick() } : null, winner: null, reason: null });  const specificLobbyRef = db.ref(`lobby/\){gameId}`);
         await specificLobbyRef.set({
           hostId: uid,
           hostName: getNick(),
@@ -741,21 +762,14 @@
         showError("Could not create game: " + err.message);
       }
     };
+
     async function cancelMyLobbyGame(gameId) {
-      await db.ref(`lobby/${gameId}`).remove();
-      await db.ref(`games/${gameId}`).remove();
+      await db.ref(`lobby/\({gameId}`).remove(); await db.ref(`games/\){gameId}`).remove();
       leaveBoardToLobby();
     }
 
     async function joinLobbyGame(gameId) {
-      const specificLobbyRef = db.ref(`lobby/${gameId}`);
-      const tx = await specificLobbyRef.transaction((cur) => (cur === null ? undefined : null));
-      if (!tx.committed) {
-        alert("Someone else just joined that game!");
-        return;
-      }
-
-      const gameRef = db.ref(`games/${gameId}`);
+      const specificLobbyRef = db.ref(`lobby/\({gameId}`); const tx = await specificLobbyRef.transaction((cur) => (cur === null ? undefined : null)); if (!tx.committed) { alert("Someone else just joined that game!"); return; }  const gameRef = db.ref(`games/\){gameId}`);
       const uid = getMyId();
       let assignedColor = "b";
       await gameRef.transaction((game) => {
@@ -791,31 +805,7 @@
       studySidePanel.classList.add("hidden");
 
       if (activeGameRef) activeGameRef.off();
-      activeGameRef = db.ref(`games/${gameId}`);
-      activeGameRef.on("value", (snap) => {
-        const g = snap.val();
-        if (!g) {
-          leaveBoardToLobby();
-          return;
-        }
-        currentGameData = g;
-        chess.load(g.fen);
-
-        if (g.status === "playing" && chess.turn() === myColor && premove) {
-          const pm = premove;
-          premove = null;
-          const legal = chess.moves({ verbose: true }).some(m => m.from === pm.from && m.to === pm.to);
-          if (legal) {
-            executeMove(pm.from, pm.to, pm.promotion);
-            return;
-          }
-        }
-
-        updateGameUI(g);
-      });
-
-      if (activeChatRef) activeChatRef.off();
-      activeChatRef = db.ref(`games/${gameId}/chat`);
+      activeGameRef = db.ref(`games/\({gameId}`); activeGameRef.on("value", (snap) => { const g = snap.val(); if (!g) { leaveBoardToLobby(); return; } currentGameData = g; chess.load(g.fen);  if (g.status === "playing" && chess.turn() === myColor && premove) { const pm = premove; premove = null; const legal = chess.moves({ verbose: true }).some(m => m.from === pm.from && m.to === pm.to); if (legal) { executeMove(pm.from, pm.to, pm.promotion); return; } }  updateGameUI(g); });  if (activeChatRef) activeChatRef.off(); activeChatRef = db.ref(`games/\){gameId}/chat`);
       activeChatRef.on("value", (snap) => {
         const msgs = snap.val();
         const uid = getMyId();
@@ -824,7 +814,7 @@
           Object.values(msgs).forEach((m) => {
             const div = document.createElement("div");
             div.className = "chat-msg" + (m.senderId === uid ? " me" : "");
-            div.innerHTML = `<span class="sender">${escapeHtml(m.senderName)}:</span><span>${escapeHtml(m.text)}</span>`;
+            div.innerHTML = `<span class="sender">escapeHtml(m.senderName):</span><span>{escapeHtml(m.text)}</span>`;
             chatMessagesEl.appendChild(div);
           });
         }
@@ -840,27 +830,9 @@
       const text = chatInput.value.trim();
       if (!text || !activeGameId) return;
       chatInput.value = "";
-      await db.ref(`games/${activeGameId}/chat`).push({
-        senderId: getMyId(),
-        senderName: getNick(),
-        text: text.substring(0, 200),
-        ts: firebase.database.ServerValue.TIMESTAMP
-      });
-    };
-
-    drawBtn.onclick = async () => {
-      if (!currentGameData || currentGameData.status !== "playing") return;
-      const oppColor = myColor === "w" ? "b" : "w";
-      if (currentGameData.drawOffer === oppColor) {
-        await db.ref(`games/${activeGameId}`).update({ status: "finished", winner: "draw", reason: "Mutual agreement", drawOffer: null });
+      await db.ref(`games/\({activeGameId}/chat`).push({ senderId: getMyId(), senderName: getNick(), text: text.substring(0, 200), ts: firebase.database.ServerValue.TIMESTAMP }); };  drawBtn.onclick = async () => { if (!currentGameData \vert{}\vert{} currentGameData.status !== "playing") return; const oppColor = myColor === "w" ? "b" : "w"; if (currentGameData.drawOffer === oppColor) { await db.ref(`games/\){activeGameId}`).update({ status: "finished", winner: "draw", reason: "Mutual agreement", drawOffer: null });
       } else if (!currentGameData.drawOffer) {
-        await db.ref(`games/${activeGameId}`).update({ drawOffer: myColor });
-      }
-    };
-
-    resignBtn.onclick = async () => {
-      if (!currentGameData || currentGameData.status !== "playing") return;
-      await db.ref(`games/${activeGameId}`).update({
+        await db.ref(`games/\({activeGameId}`).update({ drawOffer: myColor }); } };  resignBtn.onclick = async () => { if (!currentGameData \vert{}\vert{} currentGameData.status !== "playing") return; await db.ref(`games/\){activeGameId}`).update({
         status: "finished",
         winner: myColor === "w" ? "b" : "w",
         reason: (myColor === "w" ? "White" : "Black") + " resigned",
@@ -890,9 +862,7 @@
           winner: null,
           reason: null
         });
-        await db.ref(`games/${activeGameId}`).update({ nextGameId: newId });
-      } else if (!currentGameData.rematchOffer) {
-        await db.ref(`games/${activeGameId}`).update({ rematchOffer: myColor });
+        await db.ref(`games/\({activeGameId}`).update({ nextGameId: newId }); } else if (!currentGameData.rematchOffer) { await db.ref(`games/\){activeGameId}`).update({ rematchOffer: myColor });
       }
     };
 
@@ -942,30 +912,20 @@
       if (g.status === "waiting") gameStatusEl.textContent = "Listed in public lobby. Waiting for someone to click Join...";
       else if (isPlaying) {
         if (premove) {
-          gameStatusEl.textContent = `Premove queued: ${premove.from} → ${premove.to} (Right-click to cancel)`;
+          gameStatusEl.textContent = `Premove queued: premove.from → {premove.to} (Right-click to cancel)`;
         } else {
           gameStatusEl.textContent = (chess.turn() === myColor ? "Your turn" : "Opponent's turn") + (chess.in_check() ? " — CHECK!" : "");
         }
       } else if (isFinished) {
-        gameStatusEl.textContent = `Game Over: ${g.winner === "draw" ? "Draw" : (g.winner === "w" ? "White wins" : "Black wins")} (${g.reason})`;
-      }
-
-      renderBoard(g.lastMove, myColor);
-      tickClocks();
-    }
-
-    // ==========================================
-    // 3. LIVE STUDY MODE HANDLERS
-    // ==========================================
-    document.getElementById("createStudyBtn").onclick = async () => {
-      const titleInput = document.getElementById("studyTitleInput");
-      const title = (titleInput.value.trim() || `${getNick()}'s Study`).substring(0, 36);
+        gameStatusEl.textContent = `Game Over: \${g.winner === "draw" ? "Draw" : (g.winner === "w" ? "White wins" : "Black wins")} (\({g.reason})`; }  renderBoard(g.lastMove, myColor); tickClocks(); }  // ========================================== // 3. LIVE STUDY MODE HANDLERS (AUTH + PRIVACY) // ========================================== document.getElementById("createStudyBtn").onclick = async () => { if (!isLoggedIn()) { openAuthModal("Please log in or register to create a chess study."); return; }  const titleInput = document.getElementById("studyTitleInput"); const visibilitySelect = document.getElementById("studyVisibilitySelect"); const title = (titleInput.value.trim() \vert{}\vert{} `\){getNick()}'s Study`).substring(0, 36);
+      const visibility = visibilitySelect.value === "private" ? "private" : "public";
       titleInput.value = "";
 
       const newStudyRef = db.ref("studies").push();
       const startFen = new Chess().fen();
       await newStudyRef.set({
         title,
+        visibility,
         hostId: getMyId(),
         hostName: getNick(),
         startFen,
@@ -976,6 +936,27 @@
       });
       enterStudy(newStudyRef.key);
     };
+
+    function applyStudyPermissions() {
+      if (!currentStudyData) return;
+      const owner = isStudyOwner();
+      const isPrivate = (currentStudyData.visibility || "public") === "private";
+
+      studyVisibilityBadge.textContent = isPrivate ? "Private" : "Public";
+      studyVisibilityBadge.className = "badge " + (isPrivate ? "private" : "public");
+
+      studyReadOnlyNotice.classList.toggle("hidden", owner);
+      studyNoteInput.readOnly = !owner;
+      studyNoteInput.placeholder = owner
+        ? "Write notes for this move (syncs live)..."
+        : "Read-only annotation from the study creator.";
+
+      studyOwnerNoteBtns.classList.toggle("hidden", !owner);
+      studyOwnerImportWrap.classList.toggle("hidden", !owner);
+      deleteInsideStudyBtn.classList.toggle("hidden", !owner);
+      toggleVisibilityBtn.classList.toggle("hidden", !owner);
+      toggleVisibilityBtn.textContent = isPrivate ? "Make Public" : "Make Private";
+    }
 
     function enterStudy(studyId) {
       currentMode = "study";
@@ -992,17 +973,8 @@
       studySidePanel.classList.remove("hidden");
 
       if (activeStudyRef) activeStudyRef.off();
-      activeStudyRef = db.ref(`studies/${studyId}`);
-      activeStudyRef.on("value", (snap) => {
-        const s = snap.val();
-        if (!s) {
-          leaveBoardToLobby();
-          return;
-        }
-        currentStudyData = s;
-        studyHeaderTitle.textContent = s.title || "Live Study";
-        studyHostBadge.textContent = `Host: ${s.hostName || "User"}`;
-        deleteInsideStudyBtn.classList.toggle("hidden", s.hostId !== getMyId());
+      activeStudyRef = db.ref(`studies/\({studyId}`); activeStudyRef.on("value", (snap) => { const s = snap.val(); if (!s) { leaveBoardToLobby(); return; }  // Block unauthorized viewing of private studies if ((s.visibility \vert{}\vert{} "public") === "private" && (!isLoggedIn() \vert{}\vert{} s.hostId !== getMyId())) { alert("This study is private."); leaveBoardToLobby(); return; }  currentStudyData = s; studyHeaderTitle.textContent = s.title \vert{}\vert{} "Live Study"; studyHostBadge.textContent = `Host: \){s.hostName || "User"}`;
+        applyStudyPermissions();
 
         const maxIdx = (s.moves ? s.moves.length : 0) - 1;
         studyStepIndex = typeof s.currentStep === "number" ? Math.min(s.currentStep, maxIdx) : maxIdx;
@@ -1010,10 +982,10 @@
       });
     }
 
-    deleteInsideStudyBtn.onclick = async () => {
-      if (!activeStudyId) return;
-      if (confirm("Delete this study permanently?")) {
-        await db.ref(`studies/${activeStudyId}`).remove();
+    toggleVisibilityBtn.onclick = async () => {
+      if (!activeStudyId || !isStudyOwner()) return;
+      const nextVis = (currentStudyData.visibility || "public") === "private" ? "public" : "private";
+      await db.ref(`studies/\({activeStudyId}`).update({ visibility: nextVis }); };  deleteInsideStudyBtn.onclick = async () => { if (!activeStudyId \vert{}\vert{} !isStudyOwner()) return; if (confirm("Delete this study permanently?")) { await db.ref(`studies/\){activeStudyId}`).remove();
         leaveBoardToLobby();
       }
     };
@@ -1040,29 +1012,11 @@
         if (idx % 2 === 0) {
           const numSpan = document.createElement("span");
           numSpan.className = "move-num";
-          numSpan.textContent = `${Math.floor(idx / 2) + 1}.`;
-          studyMoveList.appendChild(numSpan);
-        }
-        const chip = document.createElement("span");
-        const hasNote = currentStudyData.notes && currentStudyData.notes[String(idx)];
-        chip.className = "move-chip" + (idx === studyStepIndex ? " active" : "") + (hasNote ? " has-note" : "");
-        chip.textContent = san;
-        chip.onclick = () => setStudyStep(idx);
-        studyMoveList.appendChild(chip);
-      });
-
-      const notesMap = currentStudyData.notes || {};
-      studyNoteInput.value = notesMap[String(studyStepIndex)] || "";
-      renderBoard(lastMoveObj, studyOrientation);
-    }
-
-    async function setStudyStep(idx) {
-      if (!activeStudyId || !currentStudyData) return;
-      const maxIdx = (currentStudyData.moves ? currentStudyData.moves.length : 0) - 1;
-      const clamped = Math.max(-1, Math.min(idx, maxIdx));
-      selectedSq = null;
-      legalTargets = [];
-      await db.ref(`studies/${activeStudyId}`).update({ currentStep: clamped });
+          numSpan.textContent = `\({Math.floor(idx / 2) + 1}.`; studyMoveList.appendChild(numSpan); } const chip = document.createElement("span"); const hasNote = currentStudyData.notes && currentStudyData.notes[String(idx)]; chip.className = "move-chip" + (idx === studyStepIndex ? " active" : "") + (hasNote ? " has-note" : ""); chip.textContent = san; chip.onclick = () => setStudyStep(idx); studyMoveList.appendChild(chip); });  const notesMap = currentStudyData.notes \vert{}\vert{} {}; studyNoteInput.value = notesMap[String(studyStepIndex)] \vert{}\vert{} ""; renderBoard(lastMoveObj, studyOrientation); }  async function setStudyStep(idx) { if (!activeStudyId \vert{}\vert{} !currentStudyData) return; const maxIdx = (currentStudyData.moves ? currentStudyData.moves.length : 0) - 1; const clamped = Math.max(-1, Math.min(idx, maxIdx)); selectedSq = null; legalTargets = [];  // Owners sync step live to Firebase; guests/viewers step locally on their screen if (isStudyOwner()) { await db.ref(`studies/\){activeStudyId}`).update({ currentStep: clamped });
+      } else {
+        studyStepIndex = clamped;
+        syncStudyBoardToStep();
+      }
     }
 
     document.getElementById("navStartBtn").onclick = () => setStudyStep(-1);
@@ -1075,25 +1029,15 @@
     };
 
     document.getElementById("saveNoteBtn").onclick = async () => {
-      if (!activeStudyId) return;
+      if (!activeStudyId || !isStudyOwner()) return;
       const noteText = studyNoteInput.value.trim();
-      await db.ref(`studies/${activeStudyId}/notes/${String(studyStepIndex)}`).set(noteText || null);
+      await db.ref(`studies/activeStudyId/notes/{String(studyStepIndex)}`).set(noteText || null);
     };
 
     document.getElementById("truncateStudyBtn").onclick = async () => {
-      if (!activeStudyId || !currentStudyData) return;
+      if (!activeStudyId || !currentStudyData || !isStudyOwner()) return;
       const trimmedMoves = (currentStudyData.moves || []).slice(0, studyStepIndex + 1);
-      await db.ref(`studies/${activeStudyId}`).update({ moves: trimmedMoves, currentStep: trimmedMoves.length - 1 });
-    };
-
-    document.getElementById("loadFenPgnBtn").onclick = async () => {
-      if (!activeStudyId) return;
-      const raw = importFenPgnInput.value.trim();
-      if (!raw) return;
-
-      const testChess = new Chess();
-      if (testChess.load(raw)) {
-        await db.ref(`studies/${activeStudyId}`).update({ startFen: testChess.fen(), moves: [], notes: {}, currentStep: -1 });
+      await db.ref(`studies/\({activeStudyId}`).update({ moves: trimmedMoves, currentStep: trimmedMoves.length - 1 }); };  document.getElementById("loadFenPgnBtn").onclick = async () => { if (!activeStudyId \vert{}\vert{} !isStudyOwner()) return; const raw = importFenPgnInput.value.trim(); if (!raw) return;  const testChess = new Chess(); if (testChess.load(raw)) { await db.ref(`studies/\){activeStudyId}`).update({ startFen: testChess.fen(), moves: [], notes: {}, currentStep: -1 });
         importFenPgnInput.value = "";
         return;
       }
@@ -1102,395 +1046,343 @@
       if (pgnChess.load_pgn(raw, { sloppy: true })) {
         const hist = pgnChess.history();
         const headerFen = pgnChess.header().FEN || new Chess().fen();
-        await db.ref(`studies/${activeStudyId}`).update({ startFen: headerFen, moves: hist, notes: {}, currentStep: hist.length - 1 });
-        importFenPgnInput.value = "";
-        return;
-      }
-      alert("Invalid FEN or PGN string.");
-    };
+        await db.ref(`studies
+/${activeStudyId}`).update({ startFen: headerFen, moves: hist, notes: {}, currentStep: hist.length - 1 });
+importFenPgnInput.value = "";
+return;
+}
+alert("Invalid FEN or PGN string.");
+};
+document.getElementById("copyPgnBtn").onclick = () => {
+if (!currentStudyData) return;
+const exportChess = new Chess(currentStudyData.startFen || undefined);
+(currentStudyData.moves || []).forEach(m => exportChess.move(m));
+navigator.clipboard?.writeText(exportChess.pgn());
+alert("PGN copied to clipboard!");
+};
+document.getElementById("leaveStudyBtn").onclick = () => leaveBoardToLobby();
+function leaveBoardToLobby() {
+if (activeGameRef) activeGameRef.off();
+if (activeChatRef) activeChatRef.off();
+if (activeStudyRef) activeStudyRef.off();
+if (clockInterval) clearInterval(clockInterval);
+closePromotionModal();
+activeGameId = null;
+activeStudyId = null;
+currentGameData = null;
+currentStudyData = null;
+premove = null;
+timeoutReported = false;
+gameView.classList.add("hidden");
+lobbyView.classList.remove("hidden");
+}
+// ==========================================
+// 4. SHARED BOARD RENDERING, CLICK, DRAG & PREMOVE
+// ==========================================
+boardEl.oncontextmenu = (e) => {
+e.preventDefault();
+if (premove || selectedSq) {
+premove = null;
+selectedSq = null;
+legalTargets = [];
+if (currentMode === "play" && currentGameData) updateGameUI(currentGameData);
+}
+};
+function renderBoard(lastMoveObj, orientation) {
+boardEl.innerHTML = "";
+const files = ["a", "b", "c", "d", "e", "f", "g", "h"];
+const ranks = ["8", "7", "6", "5", "4", "3", "2", "1"];
+if (orientation === "b") {
+files.reverse();
+ranks.reverse();
+}
+const inCheckColor = chess.in_check() ? chess.turn() : null;
+const canInteractStudy = currentMode === "study" && isStudyOwner();
+for (let r = 0; r < 8; r++) {
+for (let f = 0; f < 8; f++) {
+const sqName = files[f] + ranks[r];
+const fileIdx = "abcdefgh".indexOf(files[f]);
+const rankIdx = parseInt(ranks[r], 10);
+const isLight = (fileIdx + rankIdx) % 2 === 0;
+const piece = chess.get(sqName);
+const sqDiv = document.createElement("div");
+sqDiv.className = "sq " + (isLight ? "light" : "dark");
+sqDiv.dataset.sq = sqName;
+if (piece && (currentMode === "play" || canInteractStudy)) {
+sqDiv.classList.add("draggable");
+}
+if (selectedSq === sqName) sqDiv.classList.add("selected");
+if (premove && (premove.from === sqName || premove.to === sqName)) sqDiv.classList.add("premove");
+if (legalTargets.includes(sqName)) sqDiv.classList.add(piece ? "hint-capture" : "hint");
+if (lastMoveObj && (lastMoveObj.from === sqName || lastMoveObj.to === sqName)) sqDiv.classList.add("last-move");
+if (piece && piece.type === "k" && piece.color === inCheckColor) sqDiv.classList.add("in-check");
+if (f === 0) {
+const rLabel = document.createElement("span");
+rLabel.className = "coord-rank";
+rLabel.textContent = ranks[r];
+sqDiv.appendChild(rLabel);
+}
+if (r === 7) {
+const fLabel = document.createElement("span");
+fLabel.className = "coord-file";
+fLabel.textContent = files[f];
+sqDiv.appendChild(fLabel);
+}
+if (piece) sqDiv.insertAdjacentHTML("beforeend", PIECE_SVGS[piece.color + piece.type]);
+sqDiv.onclick = () => handleSquareClick(sqName);
+boardEl.appendChild(sqDiv);
+}}
+}
+function openPromotionModal(fromSq, toSq, pieceColor) {
+pendingPromo = { from: fromSq, to: toSq };
+promoBox.innerHTML = "";
+["q", "n", "r", "b"].forEach((pieceCode) => {
+const btn = document.createElement("div");
+btn.className = "promo-choice";
+btn.innerHTML = PIECE_SVGS[pieceColor + pieceCode];
+btn.onclick = (e) => {
+e.stopPropagation();
+const { from, to } = pendingPromo;
+closePromotionModal();
+executeMove(from, to, pieceCode);
+};
+promoBox.appendChild(btn);
+});
+promoOverlay.classList.remove("hidden");
+}
+function closePromotionModal() {
+pendingPromo = null;
+promoOverlay.classList.add("hidden");
+}
+promoOverlay.onclick = () => {
+closePromotionModal();
+selectedSq = null;
+legalTargets = [];
+if (currentMode === "play" && currentGameData) renderBoard(currentGameData.lastMove, myColor);
+if (currentMode === "study") syncStudyBoardToStep();
+};
+async function executeMove(fromSq, toSq, promotionPiece) {
+const move = chess.move({ from: fromSq, to: toSq, promotion: promotionPiece });
+if (!move) return;
+selectedSq = null;
+legalTargets = [];
+if (currentMode === "study") {
+if (!isStudyOwner()) return;
+const baseMoves = (currentStudyData.moves || []).slice(0, studyStepIndex + 1);
+baseMoves.push(move.san);
+await db.ref(studies/${activeStudyId}).update({
+moves: baseMoves,
+currentStep: baseMoves.length - 1
+});
+return;
+}
+const elapsed = Math.max(0, (serverNow() - currentGameData.lastMoveAt) / 1000);
+const inc = currentGameData.inc || 0;
+let wTime = currentGameData.wTime;
+let bTime = currentGameData.bTime;
+if (myColor === "w") wTime = Math.max(0, wTime - elapsed) + inc;
+else bTime = Math.max(0, bTime - elapsed) + inc;
+let status = "playing";
+let winner = null;
+let reason = null;
+if (chess.in_checkmate()) {
+status = "finished";
+winner = myColor;
+reason = "Checkmate";
+} else if (chess.in_draw() || chess.in_stalemate() || chess.in_threefold_repetition()) {
+status = "finished";
+winner = "draw";
+reason = "Draw";
+}
+await db.ref(games/${activeGameId}).update({
+fen: chess.fen(),
+wTime,
+bTime,
+lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
+lastMove: { from: move.from, to: move.to },
+status,
+winner,
+reason,
+drawOffer: null
+});
+}
+async function handleSquareClick(sqName) {
+if (pendingPromo) return;
+if (currentMode === "study" && !isStudyOwner()) return;
+if (currentMode === "play") {
+if (!currentGameData || currentGameData.status !== "playing") return;
+if (chess.turn() !== myColor) {
+if (premove) {
+premove = null;
+selectedSq = null;
+updateGameUI(currentGameData);
+return;
+}
+const clickedPiece = chess.get(sqName);
+if (selectedSq && selectedSq !== sqName) {
+const movingPiece = chess.get(selectedSq);
+const isPromo = movingPiece?.type === "p" && ((myColor === "w" && sqName [1] === "8") || (myColor === "b" && sqName [1] === "1"));
+premove = { from: selectedSq, to: sqName, promotion: isPromo ? "q" : undefined };
+selectedSq = null;
+updateGameUI(currentGameData);
+return;
+}
+selectedSq = (clickedPiece && clickedPiece.color === myColor) ? sqName : null;
+renderBoard(currentGameData.lastMove, myColor);
+return;
+}
+}
+const activeTurnColor = chess.turn();
+if (selectedSq && legalTargets.includes(sqName)) {
+const movingPiece = chess.get(selectedSq);
+const targetRank = sqName [1];
+const isPromotion =
+movingPiece &&
+movingPiece.type === "p" &&
+((activeTurnColor === "w" && targetRank === "8") || (activeTurnColor === "b" && targetRank === "1"));
+if (isPromotion) {
+openPromotionModal(selectedSq, sqName, activeTurnColor);
+return;
+}
+await executeMove(selectedSq, sqName, undefined);
+return;
+}
+const piece = chess.get(sqName);
+const canSelect = currentMode === "study" ? (piece && piece.color === activeTurnColor) : (piece && piece.color === myColor);
+if (canSelect) {
+selectedSq = sqName;
+legalTargets = chess.moves({ square: sqName, verbose: true }).map(m => m.to);
+} else {
+selectedSq = null;
+legalTargets = [];
+}
+if (currentMode === "play") renderBoard(currentGameData.lastMove, myColor);
+else {
+const moves = currentStudyData.moves || [];
+const tempChess = new Chess(currentStudyData.startFen || undefined);
+let lastM = null;
+for (let i = 0; i <= studyStepIndex && i < moves.length; i++) {
+const m = tempChess.move(moves[i]);
+if (i === studyStepIndex && m) lastM = { from: m.from, to: m.to };
+}
+renderBoard(lastM, studyOrientation);
+}
+}
+let dragState = null;
+boardEl.addEventListener("pointerdown", (e) => {
+if (e.button !== 0 && e.pointerType === "mouse") return;
+if (pendingPromo) return;
+if (currentMode === "study" && !isStudyOwner()) return;
+const sqDiv = e.target.closest(".sq");
+if (!sqDiv || !sqDiv.dataset.sq) return;
+const sqName = sqDiv.dataset.sq;
+if (currentMode === "play") {
+if (!currentGameData || currentGameData.status !== "playing") return;
+}
+const piece = chess.get(sqName);
+const activeTurnColor = chess.turn();
+const canGrab = currentMode === "study"
+? (piece && piece.color === activeTurnColor)
+: (piece && piece.color === myColor);
+if (!canGrab) return;
+premove = null;
+selectedSq = sqName;
+legalTargets = (currentMode === "study" || chess.turn() === myColor)
+? chess.moves({ square: sqName, verbose: true }).map(m => m.to)
+: [];
+if (currentMode === "play") renderBoard(currentGameData.lastMove, myColor);
+else syncStudyBoardToStep();
+const originEl = boardEl.querySelector(.sq[data-sq="${sqName}"]);
+if (originEl) originEl.classList.add("dragging-origin");
+const ghost = document.createElement("div");
+ghost.className = "drag-ghost";
+const sqSize = boardEl.getBoundingClientRect().width / 8;
+ghost.style.width = sqSize + "px";
+ghost.style.height = sqSize + "px";
+ghost.style.left = e.clientX + "px";
+ghost.style.top = e.clientY + "px";
+ghost.innerHTML = PIECE_SVGS[piece.color + piece.type];
+document.body.appendChild(ghost);
+dragState = { fromSq: sqName, ghost, startX: e.clientX, startY: e.clientY, moved: false };
+});
+window.addEventListener("pointermove", (e) => {
+if (!dragState) return;
+if (Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) > 4) {
+dragState.moved = true;
+}
+dragState.ghost.style.left = e.clientX + "px";
+dragState.ghost.style.top = e.clientY + "px";
+});
+window.addEventListener("pointerup", async (e) => {
+if (!dragState) return;
+const { fromSq, ghost, moved } = dragState;
+dragState = null;
+ghost.remove();
+document.querySelectorAll(".dragging-origin").forEach(el => el.classList.remove("dragging-origin"));
+if (!moved) return;
+const targetEl = document.elementFromPoint(e.clientX, e.clientY)?.closest(".sq");
+const toSq = targetEl?.dataset?.sq;
+if (currentMode === "play" && currentGameData?.status === "playing" && chess.turn() !== myColor) {
+if (toSq && toSq !== fromSq) {
+const movingPiece = chess.get(fromSq);
+const isPromo = movingPiece?.type === "p" && ((myColor === "w" && toSq [1] === "8") || (myColor === "b" && toSq [1] === "1"));
+premove = { from: fromSq, to: toSq, promotion: isPromo ? "q" : undefined };
+selectedSq = null;
+updateGameUI(currentGameData);
+}
+return;
+}
+if (toSq && toSq !== fromSq && legalTargets.includes(toSq)) {
+const activeTurnColor = chess.turn();
+const movingPiece = chess.get(fromSq);
+const targetRank = toSq [1];
+const isPromotion =
+movingPiece &&
+movingPiece.type === "p" &&
+((activeTurnColor === "w" && targetRank === "8") || (activeTurnColor === "b" && targetRank === "1"));
+if (isPromotion) {
+openPromotionModal(fromSq, toSq, activeTurnColor);
+return;
+}
+await executeMove(fromSq, toSq, undefined);}
+});
+function tickClocks() {
+if (currentMode !== "play" || !currentGameData) return;
+let wTime = currentGameData.wTime;
+let bTime = currentGameData.bTime;
+if (currentGameData.status === "playing" && typeof currentGameData.lastMoveAt === "number") {
+const elapsed = Math.max(0, (serverNow() - currentGameData.lastMoveAt) / 1000);
+if (chess.turn() === "w") wTime = Math.max(0, wTime - elapsed);
+else bTime = Math.max(0, bTime - elapsed);
+if ((wTime <= 0 || bTime <= 0) && !timeoutReported) {
+timeoutReported = true;
+db.ref(games/${activeGameId}).update({
+status: "finished",
+wTime,
+bTime,
+winner: wTime <= 0 ? "b" : "w",
+reason: "Time out"
+});
+}
+}
+const topClock = document.getElementById("topClock");
+const bottomClock = document.getElementById("bottomClock");
+const topIsWhite = myColor === "b";
+topClock.textContent = formatTime(topIsWhite ? wTime : bTime);
+bottomClock.textContent = formatTime(topIsWhite ? bTime : wTime);
+const activeTurn = chess.turn();
+topClock.classList.toggle("active", currentGameData.status === "playing" && ((topIsWhite && activeTurn === "w") || (!topIsWhite && activeTurn === "b")));
+bottomClock.classList.toggle("active", currentGameData.status === "playing" && ((!topIsWhite && activeTurn === "w") || (topIsWhite && activeTurn === "b")));
+}
+function formatTime(sec) {
+const s = Math.max(0, Math.ceil(sec));
+const m = Math.floor(s / 60);
+const rem = s % 60;
+return ${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")};
+}
+function escapeHtml(str) {
+return str.replace(/[&<>"']/g, m => ({ "&": "&", "<": "<", ">": ">", '"': """, "'": "'" }[m]));
+}})();
 
-    document.getElementById("copyPgnBtn").onclick = () => {
-      if (!currentStudyData) return;
-      const exportChess = new Chess(currentStudyData.startFen || undefined);
-      (currentStudyData.moves || []).forEach(m => exportChess.move(m));
-      navigator.clipboard?.writeText(exportChess.pgn());
-      alert("PGN copied to clipboard!");
-    };
 
-    document.getElementById("leaveStudyBtn").onclick = () => leaveBoardToLobby();
-
-    function leaveBoardToLobby() {
-      if (activeGameRef) activeGameRef.off();
-      if (activeChatRef) activeChatRef.off();
-      if (activeStudyRef) activeStudyRef.off();
-      if (clockInterval) clearInterval(clockInterval);
-      closePromotionModal();
-      activeGameId = null;
-      activeStudyId = null;
-      currentGameData = null;
-      currentStudyData = null;
-      premove = null;
-      timeoutReported = false;
-      gameView.classList.add("hidden");
-      lobbyView.classList.remove("hidden");
-    }
-
-    // ==========================================
-    // 4. SHARED BOARD RENDERING, CLICK, DRAG & PREMOVE
-    // ==========================================
-    boardEl.oncontextmenu = (e) => {
-      e.preventDefault();
-      if (premove || selectedSq) {
-        premove = null;
-        selectedSq = null;
-        legalTargets = [];
-        if (currentMode === "play" && currentGameData) updateGameUI(currentGameData);
-      }
-    };
-
-    function renderBoard(lastMoveObj, orientation) {
-      boardEl.innerHTML = "";
-      const files = ["a", "b", "c", "d", "e", "f", "g", "h"];
-      const ranks = ["8", "7", "6", "5", "4", "3", "2", "1"];
-      if (orientation === "b") {
-        files.reverse();
-        ranks.reverse();
-      }
-
-      const inCheckColor = chess.in_check() ? chess.turn() : null;
-
-      for (let r = 0; r < 8; r++) {
-        for (let f = 0; f < 8; f++) {
-          const sqName = files[f] + ranks[r];
-          const fileIdx = "abcdefgh".indexOf(files[f]);
-          const rankIdx = parseInt(ranks[r], 10);
-          const isLight = (fileIdx + rankIdx) % 2 === 0;
-          const piece = chess.get(sqName);
-
-          const sqDiv = document.createElement("div");
-          sqDiv.className = "sq " + (isLight ? "light" : "dark");
-          sqDiv.dataset.sq = sqName;
-          if (piece) sqDiv.classList.add("draggable");
-
-          if (selectedSq === sqName) sqDiv.classList.add("selected");
-          if (premove && (premove.from === sqName || premove.to === sqName)) sqDiv.classList.add("premove");
-          if (legalTargets.includes(sqName)) sqDiv.classList.add(piece ? "hint-capture" : "hint");
-          if (lastMoveObj && (lastMoveObj.from === sqName || lastMoveObj.to === sqName)) sqDiv.classList.add("last-move");
-          if (piece && piece.type === "k" && piece.color === inCheckColor) sqDiv.classList.add("in-check");
-
-          if (f === 0) {
-            const rLabel = document.createElement("span");
-            rLabel.className = "coord-rank";
-            rLabel.textContent = ranks[r];
-            sqDiv.appendChild(rLabel);
-          }
-          if (r === 7) {
-            const fLabel = document.createElement("span");
-            fLabel.className = "coord-file";
-            fLabel.textContent = files[f];
-            sqDiv.appendChild(fLabel);
-          }
-
-          if (piece) sqDiv.insertAdjacentHTML("beforeend", PIECE_SVGS[piece.color + piece.type]);
-          sqDiv.onclick = () => handleSquareClick(sqName);
-          boardEl.appendChild(sqDiv);
-        }
-      }
-    }
-
-    function openPromotionModal(fromSq, toSq, pieceColor) {
-      pendingPromo = { from: fromSq, to: toSq };
-      promoBox.innerHTML = "";
-      ["q", "n", "r", "b"].forEach((pieceCode) => {
-        const btn = document.createElement("div");
-        btn.className = "promo-choice";
-        btn.innerHTML = PIECE_SVGS[pieceColor + pieceCode];
-        btn.onclick = (e) => {
-          e.stopPropagation();
-          const { from, to } = pendingPromo;
-          closePromotionModal();
-          executeMove(from, to, pieceCode);
-        };
-        promoBox.appendChild(btn);
-      });
-      promoOverlay.classList.remove("hidden");
-    }
-
-    function closePromotionModal() {
-      pendingPromo = null;
-      promoOverlay.classList.add("hidden");
-    }
-
-    promoOverlay.onclick = () => {
-      closePromotionModal();
-      selectedSq = null;
-      legalTargets = [];
-      if (currentMode === "play" && currentGameData) renderBoard(currentGameData.lastMove, myColor);
-      if (currentMode === "study") syncStudyBoardToStep();
-    };
-
-    async function executeMove(fromSq, toSq, promotionPiece) {
-      const move = chess.move({ from: fromSq, to: toSq, promotion: promotionPiece });
-      if (!move) return;
-
-      selectedSq = null;
-      legalTargets = [];
-
-      if (currentMode === "study") {
-        const baseMoves = (currentStudyData.moves || []).slice(0, studyStepIndex + 1);
-        baseMoves.push(move.san);
-        await db.ref(`studies/${activeStudyId}`).update({
-          moves: baseMoves,
-          currentStep: baseMoves.length - 1
-        });
-        return;
-      }
-
-      const elapsed = Math.max(0, (serverNow() - currentGameData.lastMoveAt) / 1000);
-      const inc = currentGameData.inc || 0;
-      let wTime = currentGameData.wTime;
-      let bTime = currentGameData.bTime;
-      if (myColor === "w") wTime = Math.max(0, wTime - elapsed) + inc;
-      else bTime = Math.max(0, bTime - elapsed) + inc;
-
-      let status = "playing";
-      let winner = null;
-      let reason = null;
-
-      if (chess.in_checkmate()) {
-        status = "finished";
-        winner = myColor;
-        reason = "Checkmate";
-      } else if (chess.in_draw() || chess.in_stalemate() || chess.in_threefold_repetition()) {
-        status = "finished";
-        winner = "draw";
-        reason = "Draw";
-      }
-
-      await db.ref(`games/${activeGameId}`).update({
-        fen: chess.fen(),
-        wTime,
-        bTime,
-        lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
-        lastMove: { from: move.from, to: move.to },
-        status,
-        winner,
-        reason,
-        drawOffer: null
-      });
-    }
-
-    async function handleSquareClick(sqName) {
-      if (pendingPromo) return;
-
-      if (currentMode === "play") {
-        if (!currentGameData || currentGameData.status !== "playing") return;
-
-        if (chess.turn() !== myColor) {
-          if (premove) {
-            premove = null;
-            selectedSq = null;
-            updateGameUI(currentGameData);
-            return;
-          }
-          const clickedPiece = chess.get(sqName);
-          if (selectedSq && selectedSq !== sqName) {
-            const movingPiece = chess.get(selectedSq);
-            const isPromo = movingPiece?.type === "p" && ((myColor === "w" && sqName[1] === "8") || (myColor === "b" && sqName[1] === "1"));
-            premove = { from: selectedSq, to: sqName, promotion: isPromo ? "q" : undefined };
-            selectedSq = null;
-            updateGameUI(currentGameData);
-            return;
-          }
-          selectedSq = (clickedPiece && clickedPiece.color === myColor) ? sqName : null;
-          renderBoard(currentGameData.lastMove, myColor);
-          return;
-        }
-      }
-
-      const activeTurnColor = chess.turn();
-
-      if (selectedSq && legalTargets.includes(sqName)) {
-        const movingPiece = chess.get(selectedSq);
-        const targetRank = sqName[1];
-        const isPromotion =
-          movingPiece &&
-          movingPiece.type === "p" &&
-          ((activeTurnColor === "w" && targetRank === "8") || (activeTurnColor === "b" && targetRank === "1"));
-
-        if (isPromotion) {
-          openPromotionModal(selectedSq, sqName, activeTurnColor);
-          return;
-        }
-        await executeMove(selectedSq, sqName, undefined);
-        return;
-      }
-
-      const piece = chess.get(sqName);
-      const canSelect = currentMode === "study" ? (piece && piece.color === activeTurnColor) : (piece && piece.color === myColor);
-
-      if (canSelect) {
-        selectedSq = sqName;
-        legalTargets = chess.moves({ square: sqName, verbose: true }).map(m => m.to);
-      } else {
-        selectedSq = null;
-        legalTargets = [];
-      }
-
-      if (currentMode === "play") renderBoard(currentGameData.lastMove, myColor);
-      else {
-        const moves = currentStudyData.moves || [];
-        const tempChess = new Chess(currentStudyData.startFen || undefined);
-        let lastM = null;
-        for (let i = 0; i <= studyStepIndex && i < moves.length; i++) {
-          const m = tempChess.move(moves[i]);
-          if (i === studyStepIndex && m) lastM = { from: m.from, to: m.to };
-        }
-        renderBoard(lastM, studyOrientation);
-      }
-    }
-
-    let dragState = null;
-
-    boardEl.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 && e.pointerType === "mouse") return;
-      if (pendingPromo) return;
-
-      const sqDiv = e.target.closest(".sq");
-      if (!sqDiv || !sqDiv.dataset.sq) return;
-      const sqName = sqDiv.dataset.sq;
-
-      if (currentMode === "play") {
-        if (!currentGameData || currentGameData.status !== "playing") return;
-      }
-
-      const piece = chess.get(sqName);
-      const activeTurnColor = chess.turn();
-      const canGrab = currentMode === "study"
-        ? (piece && piece.color === activeTurnColor)
-        : (piece && piece.color === myColor);
-
-      if (!canGrab) return;
-
-      premove = null;
-      selectedSq = sqName;
-      legalTargets = (currentMode === "study" || chess.turn() === myColor)
-        ? chess.moves({ square: sqName, verbose: true }).map(m => m.to)
-        : [];
-
-      if (currentMode === "play") renderBoard(currentGameData.lastMove, myColor);
-      else syncStudyBoardToStep();
-
-      const originEl = boardEl.querySelector(`.sq[data-sq="${sqName}"]`);
-      if (originEl) originEl.classList.add("dragging-origin");
-
-      const ghost = document.createElement("div");
-      ghost.className = "drag-ghost";
-      const sqSize = boardEl.getBoundingClientRect().width / 8;
-      ghost.style.width = sqSize + "px";
-      ghost.style.height = sqSize + "px";
-      ghost.style.left = e.clientX + "px";
-      ghost.style.top = e.clientY + "px";
-      ghost.innerHTML = PIECE_SVGS[piece.color + piece.type];
-      document.body.appendChild(ghost);
-
-      dragState = { fromSq: sqName, ghost, startX: e.clientX, startY: e.clientY, moved: false };
-    });
-
-    window.addEventListener("pointermove", (e) => {
-      if (!dragState) return;
-      if (Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) > 4) {
-        dragState.moved = true;
-      }
-      dragState.ghost.style.left = e.clientX + "px";
-      dragState.ghost.style.top = e.clientY + "px";
-    });
-
-    window.addEventListener("pointerup", async (e) => {
-      if (!dragState) return;
-      const { fromSq, ghost, moved } = dragState;
-      dragState = null;
-      ghost.remove();
-
-      document.querySelectorAll(".dragging-origin").forEach(el => el.classList.remove("dragging-origin"));
-      if (!moved) return;
-
-      const targetEl = document.elementFromPoint(e.clientX, e.clientY)?.closest(".sq");
-      const toSq = targetEl?.dataset?.sq;
-
-      if (currentMode === "play" && currentGameData?.status === "playing" && chess.turn() !== myColor) {
-        if (toSq && toSq !== fromSq) {
-          const movingPiece = chess.get(fromSq);
-          const isPromo = movingPiece?.type === "p" && ((myColor === "w" && toSq[1] === "8") || (myColor === "b" && toSq[1] === "1"));
-          premove = { from: fromSq, to: toSq, promotion: isPromo ? "q" : undefined };
-          selectedSq = null;
-          updateGameUI(currentGameData);
-        }
-        return;
-      }
-
-      if (toSq && toSq !== fromSq && legalTargets.includes(toSq)) {
-        const activeTurnColor = chess.turn();
-        const movingPiece = chess.get(fromSq);
-        const targetRank = toSq[1];
-        const isPromotion =
-          movingPiece &&
-          movingPiece.type === "p" &&
-          ((activeTurnColor === "w" && targetRank === "8") || (activeTurnColor === "b" && targetRank === "1"));
-
-        if (isPromotion) {
-          openPromotionModal(fromSq, toSq, activeTurnColor);
-          return;
-        }
-        await executeMove(fromSq, toSq, undefined);
-      }
-    });
-
-    function tickClocks() {
-      if (currentMode !== "play" || !currentGameData) return;
-      let wTime = currentGameData.wTime;
-      let bTime = currentGameData.bTime;
-
-      if (currentGameData.status === "playing" && typeof currentGameData.lastMoveAt === "number") {
-        const elapsed = Math.max(0, (serverNow() - currentGameData.lastMoveAt) / 1000);
-        if (chess.turn() === "w") wTime = Math.max(0, wTime - elapsed);
-        else bTime = Math.max(0, bTime - elapsed);
-
-        if ((wTime <= 0 || bTime <= 0) && !timeoutReported) {
-          timeoutReported = true;
-          db.ref(`games/${activeGameId}`).update({
-            status: "finished",
-            wTime,
-            bTime,
-            winner: wTime <= 0 ? "b" : "w",
-            reason: "Time out"
-          });
-        }
-      }
-
-      const topClock = document.getElementById("topClock");
-      const bottomClock = document.getElementById("bottomClock");
-      const topIsWhite = myColor === "b";
-
-      topClock.textContent = formatTime(topIsWhite ? wTime : bTime);
-      bottomClock.textContent = formatTime(topIsWhite ? bTime : wTime);
-
-      const activeTurn = chess.turn();
-      topClock.classList.toggle("active", currentGameData.status === "playing" && ((topIsWhite && activeTurn === "w") || (!topIsWhite && activeTurn === "b")));
-      bottomClock.classList.toggle("active", currentGameData.status === "playing" && ((!topIsWhite && activeTurn === "w") || (topIsWhite && activeTurn === "b")));
-    }
-
-    function formatTime(sec) {
-      const s = Math.max(0, Math.ceil(sec));
-      const m = Math.floor(s / 60);
-      const rem = s % 60;
-      return `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
-    }
-
-    function escapeHtml(str) {
-      return str.replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-    }
-  })();
-</script>
-</body>
-</html>
+```
