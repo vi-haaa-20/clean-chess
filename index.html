@@ -165,7 +165,7 @@
 
     /* Chat Box */
     .chat-box { display: flex; flex-direction: column; background: #1e1c19; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
-    .chat-header { padding: 6px 10px; font-size: 0.78rem; text-transform: uppercase; color: #8c8a86; border-bottom: 1px solid var(--border); background: #22201d; display: flex; justify-content: space-between; }
+    .chat-header { padding: 6px 10px; font-size: 0.78rem; text-transform: uppercase; color: #8c8a86; border-bottom: 1px solid var(--border); background: #22201d; display: flex; justify-content: space-between; align-items: center; }
     .chat-messages { height: 155px; overflow-y: auto; padding: 9px; display: flex; flex-direction: column; gap: 6px; font-size: 0.86rem; }
     .chat-msg { line-height: 1.35; word-break: break-word; }
     .chat-msg .sender { font-weight: 600; color: var(--text-bright); margin-right: 5px; }
@@ -261,6 +261,7 @@
       <div class="card">
         <div class="controls-row">
           <select id="timeControl">
+            <option value="20|0">0+20 Hyperbullet</option>
             <option value="60|0">1+0 Bullet</option>
             <option value="180|0">3+0 Blitz</option>
             <option value="180|2">3+2 Blitz</option>
@@ -530,7 +531,10 @@
         </div>
 
         <div class="chat-box">
-          <div class="chat-header">Game Chat</div>
+          <div class="chat-header">
+            <span>Game Chat</span>
+            <span id="p2pStatusBadge" class="badge" style="padding:1px 6px; font-size:0.7rem;">Firebase</span>
+          </div>
           <div id="chatMessages" class="chat-messages">
             <div class="chat-msg system">Say hi to your opponent!</div>
           </div>
@@ -674,10 +678,16 @@
     try {
       const cdnHost = ["cdnjs", "cloudflare", "com"].join(".");
       const fbHost = ["www", "gstatic", "com"].join(".");
+      const peerHost = ["unpkg", "com"].join(".");
 
       await loadScript("https://" + cdnHost + "/ajax/libs/chess.js/0.10.3/chess.min.js");
       await loadScript("https://" + fbHost + "/firebasejs/10.12.2/firebase-app-compat.js");
       await loadScript("https://" + fbHost + "/firebasejs/10.12.2/firebase-database-compat.js");
+      try {
+        await loadScript("https://" + peerHost + "/peerjs@1.5.4/dist/peerjs.min.js");
+      } catch (peerErr) {
+        console.warn("PeerJS unavailable, using Firebase relay:", peerErr);
+      }
     } catch (e) {
       showError(e.message);
       return;
@@ -696,8 +706,7 @@
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
 
-    // SET THIS TO YOUR EXACT REGISTERED USERNAME FOR GLOBAL CHATBAN POWERS:
-    const APP_CREATOR_USER = "your_admin_username";
+    const APP_CREATOR_USER = "vi_haa_20";
 
     let serverTimeOffset = 0;
     db.ref(".info/serverTimeOffset").on("value", (snap) => {
@@ -1206,6 +1215,7 @@
     const playSidePanel = document.getElementById("playSidePanel");
     const gameTourneyBadge = document.getElementById("gameTourneyBadge");
     const gameStatusEl = document.getElementById("gameStatus");
+    const p2pStatusBadge = document.getElementById("p2pStatusBadge");
     const chatMessagesEl = document.getElementById("chatMessages");
     const chatInput = document.getElementById("chatInput");
     const drawBtn = document.getElementById("drawBtn");
@@ -1251,6 +1261,13 @@
     let clockInterval = null;
     let timeoutReported = false;
     let tourneyResultReported = false;
+
+    let peerInstance = null;
+    let peerConn = null;
+    let p2pConnected = false;
+    let p2pFallbackTimer = null;
+    let p2pInitializedForGame = null;
+    let p2pDialedPeerId = null;
 
     let activeStudyId = null;
     let activeStudyRef = null;
@@ -1701,13 +1718,15 @@
         const tr = document.createElement("tr");
         tr.className = "lobby-row";
         const mins = Math.floor(item.time / 60);
+        const secs = item.time % 60;
+        const timeStr = mins > 0 ? (mins + "+" + (item.inc || 0)) : ("0:" + String(secs).padStart(2, "0") + "+" + (item.inc || 0));
         const sideLabel = item.hostColor === "w" ? "White" : item.hostColor === "b" ? "Black" : "Random";
         const isMine = item.hostId === getMyId();
 
         tr.innerHTML =
           '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(item.hostName) + '</td>' +
           '<td><span class="badge">' + sideLabel + '</span></td>' +
-          '<td>' + mins + '+' + (item.inc || 0) + '</td>' +
+          '<td>' + timeStr + '</td>' +
           '<td>' + (isMine
             ? '<button class="danger cancel-btn" data-id="' + gameId + '">Cancel</button>'
             : '<button class="join-btn" data-id="' + gameId + '">Join Game</button>'
@@ -1949,15 +1968,16 @@
         actionBtn.textContent = "Login to Compete";
         withdrawBtn.classList.add("hidden");
         statusBanner.textContent = "Guests cannot enter tournaments. Log in or register a free account to join!";
-      } else if (me && me.status === "playing" && me.activeGameId) {
-        actionBtn.classList.remove("hidden");
-        actionBtn.textContent = "Return to Game";
-        withdrawBtn.classList.add("hidden");
-        statusBanner.textContent = "Your tournament match is live!";
-      } else if (isQueued) {
-        actionBtn.classList.add("hidden");
-        withdrawBtn.classList.remove("hidden");
-        statusBanner.textContent = "Searching for an opponent in the pairing queue...";
+      } else if (me && me.status === "playing" && me
+.activeGameId) {
+actionBtn.classList.remove("hidden");
+actionBtn.textContent = "Return to Game";
+withdrawBtn.classList.add("hidden");
+statusBanner.textContent = "Your tournament match is live!";
+} else if (isQueued) {
+actionBtn.classList.add("hidden");
+withdrawBtn.classList.remove("hidden");
+statusBanner.textContent = "Searching for an opponent in the pairing queue...";
 } else {
 actionBtn.classList.remove("hidden");
 actionBtn.textContent = me ? "Find Next Match" : "Join & Play";
@@ -1968,28 +1988,29 @@ statusBanner.textContent = me
 }
 const standingsBody = document.getElementById("tourneyStandingsBody");
 const sortedPlayers = Object.entries(t.players || {}).sort((a, b) => {
-if ((b [1].score || 0) !== (a [1].score || 0)) return (b [1].score || 0) - (a [1].score || 0);
-return (b [1].wins || 0) - (a [1].wins || 0);
+if ((b[1].score || 0) !== (a[1].score || 0)) return (b[1].score || 0) - (a[1].score || 0);
+return (b[1].wins || 0) - (a[1].wins || 0);
 });
 standingsBody.innerHTML = "";
 if (sortedPlayers.length === 0) {
-standingsBody.innerHTML = 'No players joined yet.';
+standingsBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px;">No players joined yet.</td></tr>';
 } else {
 sortedPlayers.forEach(([pId, p], idx) => {
 const tr = document.createElement("tr");
 const isWaiting = t.waitingPlayer && t.waitingPlayer.id === pId;
 const statusLabel = isEnded
-? (idx === 0 ? '🏆 Champion' : "Done")
-: (p.status === "playing" ? 'Playing' : (isWaiting ? 'Pairing...' : "Ready"));
-const streakBadge = (p.streak || 0) >= 2 ? '🔥' + p.streak + '' : '';
-tr.innerHTML =
-'<td><b>' + (idx + 1) + '</b></td>' +
-'<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(p.name) + streakBadge + '</td>' +
-'<td><b style="color:#b6f279;">' + (p.score || 0) + '</b></td>' +
-'<td>' + (p.wins || 0) + ' / ' + (p.draws || 0) + ' / ' + (p.losses || 0) + '</td>' +
-'<td>' + statusLabel + '</td>';
-standingsBody.appendChild(tr);
-});}
+? (idx === 0 ? '<span class="badge gold">🏆 Champion</span>' : "Done")
+: (p.status === "playing" ? '<span class="badge public">Playing</span>' : (isWaiting ? '<span class="badge collab">Pairing...</span>' : "Ready"));
+const streakBadge = (p.streak || 0) >= 2 ? '<span class="streak-fire">🔥' + p.streak + '</span>' : '';
+  tr.innerHTML =
+    '<td><b>' + (idx + 1) + '</b></td>' +
+    '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(p.name) + streakBadge + '</td>' +
+    '<td><b style="color:#b6f279;">' + (p.score || 0) + '</b></td>' +
+    '<td>' + (p.wins || 0) + ' / ' + (p.draws || 0) + ' / ' + (p.losses || 0) + '</td>' +
+    '<td>' + statusLabel + '</td>';
+  standingsBody.appendChild(tr);
+});
+}
 updateTourneyCountdown();
 }
 document.getElementById("tourneyActionBtn").onclick = async () => {
@@ -2021,15 +2042,15 @@ t.players[uid] = { name: myName, score: 0, wins: 0, draws: 0, losses: 0, streak:
 t.players[uid].status = "idle";
 t.players[uid].activeGameId = null;
 if (!t.waitingPlayer || t.waitingPlayer.id === uid) {
-t.waitingPlayer = { id: uid, name: myName };
-pairedOpponent = null;
+  t.waitingPlayer = { id: uid, name: myName };
+  pairedOpponent = null;
 } else {
-pairedOpponent = t.waitingPlayer;
-t.waitingPlayer = null;
-t.players[uid].status = "playing";
-if (t.players[pairedOpponent.id]) {
-t.players[pairedOpponent.id].status = "playing";
-}
+  pairedOpponent = t.waitingPlayer;
+  t.waitingPlayer = null;
+  t.players[uid].status = "playing";
+  if (t.players[pairedOpponent.id]) {
+    t.players[pairedOpponent.id].status = "playing";
+  }
 }
 return t;
 });
@@ -2040,23 +2061,25 @@ const inc = currentTourneyData.inc || 0;
 const newGameRef = db.ref("games").push();
 const gameId = newGameRef.key;
 await newGameRef.set({
-status: "playing",
-tournamentId: activeTourneyId,
-fen: new Chess().fen(),
-timeControl: time,
-inc: inc,
-wTime: time,
-bTime: time,
-lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
-lastMove: null,
-white: mySide === "w" ? { id: uid, name: myName } : { id: pairedOpponent.id, name: pairedOpponent.name },
-black: mySide === "b" ? { id: uid, name: myName } : { id: pairedOpponent.id, name: pairedOpponent.name },
-winner: null,
-reason: null
+  status: "playing",
+  tournamentId: activeTourneyId,
+  fen: new Chess().fen(),
+  timeControl: time,
+  inc: inc,
+  wTime: time,
+  bTime: time,
+  lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
+  lastMove: null,
+  white: mySide === "w" ? { id: uid, name: myName } : { id: pairedOpponent.id, name: pairedOpponent.name },
+  black: mySide === "b" ? { id: uid, name: myName } : { id: pairedOpponent.id, name: pairedOpponent.name },
+  winner: null,
+  reason: null
 });
+
 await db.ref("tournaments/" + activeTourneyId + "/players/" + uid).update({ status: "playing", activeGameId: gameId });
 await db.ref("tournaments/" + activeTourneyId + "/players/" + pairedOpponent.id).update({ status: "playing", activeGameId: gameId });
-enterGame(gameId, mySide);}
+enterGame(gameId, mySide);
+}
 };
 document.getElementById("tourneyWithdrawBtn").onclick = async () => {
 if (!activeTourneyId || !isLoggedIn()) return;
@@ -2068,14 +2091,14 @@ return cur && cur.id === uid ? null : cur;
 function renderTourneyChatMessages(msgs) {
 const box = document.getElementById("tourneyChatMessages");
 const uid = getMyId();
-box.innerHTML = 'Good luck to all players!';
+box.innerHTML = '<div class="chat-msg system">Good luck to all players!</div>';
 if (msgs) {
 Object.values(msgs).forEach((m) => {
 const div = document.createElement("div");
 div.className = "chat-msg" + (m.senderId === uid ? " me" : "");
 const isHost = currentTourneyData && m.senderId === currentTourneyData.hostId;
-const roleTag = isHost ? ' Host' : '';
-div.innerHTML = '' + escapeHtml(m.senderName) + roleTag + ':' + escapeHtml(m.text) + '';
+const roleTag = isHost ? ' <span class="badge gold" style="padding:1px 5px; font-size:0.68rem;">Host</span>' : '';
+div.innerHTML = '<span class="sender">' + escapeHtml(m.senderName) + roleTag + ':</span><span>' + escapeHtml(m.text) + '</span>';
 appendModButtons(div, m.senderName, true);
 box.appendChild(div);
 });
@@ -2112,68 +2135,224 @@ p.lastScoredGameId = activeGameId;
 p.status = "idle";
 p.activeGameId = null;
 if (gameObj.winner === "draw") {
-p.draws = (p.draws || 0) + 1;
-p.score = (p.score || 0) + 1;
-p.streak = 0;
+  p.draws = (p.draws || 0) + 1;
+  p.score = (p.score || 0) + 1;
+  p.streak = 0;
 } else if (gameObj.winner === mySide) {
-p.wins = (p.wins || 0) + 1;
-const prevStreak = p.streak || 0;
-const pts = prevStreak >= 2 ? 3 : 2;
-p.score = (p.score || 0) + pts;
-p.streak = prevStreak + 1;
+  p.wins = (p.wins || 0) + 1;
+  const prevStreak = p.streak || 0;
+  const pts = prevStreak >= 2 ? 3 : 2;
+  p.score = (p.score || 0) + pts;
+  p.streak = prevStreak + 1;
 } else {
-p.losses = (p.losses || 0) + 1;
-p.streak = 0;
+  p.losses = (p.losses || 0) + 1;
+  p.streak = 0;
 }
-return p;});
+return p;
+});
 }
 // ==========================================
-// 2. PLAY MODE HANDLERS
+// 2. ADAPTIVE PEERJS + PLAY MODE HANDLERS
 // ==========================================
+function cleanupPeerSession() {
+if (p2pFallbackTimer) {
+clearTimeout(p2pFallbackTimer);
+p2pFallbackTimer = null;
+}
+if (peerConn) {
+try { peerConn.close(); } catch () {}
+peerConn = null;
+}
+if (peerInstance) {
+try { peerInstance.destroy(); } catch () {}
+peerInstance = null;
+}
+p2pConnected = false;
+p2pInitializedForGame = null;
+p2pDialedPeerId = null;
+updateP2PBadge("Firebase", false);
+}
+function updateP2PBadge(label, isDirect) {
+if (!p2pStatusBadge) return;
+p2pStatusBadge.textContent = label;
+p2pStatusBadge.style.background = isDirect ? "#2d5a1e" : "#383531";
+}
+function hasLowClock(g) {
+if (!g) return true;
+return (g.wTime || 0) < 30 || (g.bTime || 0) < 30;
+}
+function setupP2PConnection(conn) {
+peerConn = conn;
+conn.on("open", () => {
+if (p2pFallbackTimer) {
+clearTimeout(p2pFallbackTimer);
+p2pFallbackTimer = null;
+}
+p2pConnected = true;
+updateP2PBadge("P2P Direct", true);
+});
+conn.on("data", async (msg) => {
+if (!msg || typeof msg !== "object" || !currentGameData || currentGameData.status !== "playing") return;
+if (msg.type === "move" && msg.from && msg.to) {
+  const testMove = chess.move({ from: msg.from, to: msg.to, promotion: msg.promotion });
+  if (!testMove) return;
+
+  currentGameData.fen = chess.fen();
+  currentGameData.wTime = typeof msg.wTime === "number" ? msg.wTime : currentGameData.wTime;
+  currentGameData.bTime = typeof msg.bTime === "number" ? msg.bTime : currentGameData.bTime;
+  currentGameData.lastMoveAt = serverNow();
+  currentGameData.lastMove = { from: testMove.from, to: testMove.to };
+  currentGameData.drawOffer = null;
+
+  if (msg.status === "finished") {
+    currentGameData.status = "finished";
+    currentGameData.winner = msg.winner;
+    currentGameData.reason = msg.reason;
+  }
+
+  if (chess.turn() === myColor && premove) {
+    const pm = premove;
+    premove = null;
+    const legal = chess.moves({ verbose: true }).some(m => m.from === pm.from && m.to === pm.to);
+    if (legal) {
+      executeMove(pm.from, pm.to, pm.promotion);
+      return;
+    }
+  }
+  updateGameUI(currentGameData);
+} else if (msg.type === "draw_offer") {
+  currentGameData.drawOffer = myColor === "w" ? "b" : "w";
+  updateGameUI(currentGameData);
+} else if (msg.type === "draw_accept") {
+  await db.ref("games/" + activeGameId).update({
+    fen: chess.fen(),
+    status: "finished",
+    winner: "draw",
+    reason: "Mutual agreement",
+    drawOffer: null
+  });
+} else if (msg.type === "resign") {
+  await db.ref("games/" + activeGameId).update({
+    fen: chess.fen(),
+    status: "finished",
+    winner: myColor,
+    reason: (myColor === "w" ? "Black" : "White") + " resigned",
+    drawOffer: null
+  });
+} else if (msg.type === "chat" && msg.text) {
+  const div = document.createElement("div");
+  div.className = "chat-msg";
+  div.innerHTML = '<span class="sender">' + escapeHtml(msg.senderName || "Opponent") + ':</span><span>' + escapeHtml(String(msg.text).substring(0, 200)) + '</span>';
+  appendModButtons(div, msg.senderName, false);
+  chatMessagesEl.appendChild(div);
+  chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+}
+});
+conn.on("close", () => {
+p2pConnected = false;
+updateP2PBadge("Firebase", false);
+});
+conn.on("error", () => {
+p2pConnected = false;
+updateP2PBadge("Firebase", false);
+});
+}
+function maybeStartAdaptivePeerJS(gameId, g) {
+if (typeof window.Peer === "undefined" || !g || g.status !== "playing") return;
+if (hasLowClock(g)) {
+if (p2pFallbackTimer) {
+clearTimeout(p2pFallbackTimer);
+p2pFallbackTimer = null;
+}
+updateP2PBadge("Firebase (<30s)", false);
+return;
+}
+if (p2pInitializedForGame !== gameId) {
+p2pInitializedForGame = gameId;
+const waitMs = (g.timeControl || 300) < 180 ? 1500 : 3500;
+updateP2PBadge("P2P (" + (waitMs / 1000) + "s)...", false);
+const peer = new window.Peer();
+peerInstance = peer;
+
+p2pFallbackTimer = setTimeout(() => {
+  if (!p2pConnected) {
+    if (peerInstance) {
+      try { peerInstance.destroy(); } catch (_) {}
+      peerInstance = null;
+    }
+    updateP2PBadge("Firebase", false);
+  }
+}, waitMs);
+
+peer.on("open", (id) => {
+  if (p2pInitializedForGame !== gameId || !peerInstance) return;
+  const field = myColor === "w" ? "wPeerId" : "bPeerId";
+  db.ref("games/" + gameId).update({ [field]: id });
+});
+
+peer.on("connection", (incomingConn) => {
+  setupP2PConnection(incomingConn);
+});
+
+peer.on("error", () => {
+  updateP2PBadge("Firebase", false);
+});
+}
+if (myColor === "b" && g.wPeerId && peerInstance && !p2pConnected && p2pDialedPeerId !== g.wPeerId) {
+p2pDialedPeerId = g.wPeerId;
+const outConn = peerInstance.connect(g.wPeerId, { reliable: true });
+setupP2PConnection(outConn);
+}
+}
 document.getElementById("createGameBtn").onclick = async () => {
 try {
 let time = 300;
 let inc = 0;
 if (timeControlSelect.value === "custom") {
-const m = Math.max(1, Math.min(180, parseInt(document.getElementById("customMins").value, 10) || 5));
-const s = Math.max(0, Math.min(60, parseInt(document.getElementById("customInc").value, 10) || 0));
-time = m * 60;
-inc = s;
+  const m = Math.max(1, Math.min(180, parseInt(document.getElementById("customMins").value, 10) || 5));
+  const s = Math.max(0, Math.min(60, parseInt(document.getElementById("customInc").value, 10) || 0));
+  time = m * 60;
+  inc = s;
 } else {
-const parts = timeControlSelect.value.split("|");
-time = parseInt(parts [0], 10);
-inc = parseInt(parts [1], 10) || 0;
+  const parts = timeControlSelect.value.split("|");
+  time = parseInt(parts[0], 10);
+  inc = parseInt(parts[1], 10) || 0;
 }
+
 const pref = document.getElementById("colorPref").value;
 const hostColor = pref === "random" ? (Math.random() < 0.5 ? "w" : "b") : pref;
 const uid = getMyId();
+
 const newGameRef = db.ref("games").push();
 const gameId = newGameRef.key;
+
 await newGameRef.set({
-status: "waiting",
-fen: new Chess().fen(),
-timeControl: time,
-inc: inc,
-wTime: time,
-bTime: time,
-lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
-lastMove: null,
-white: hostColor === "w" ? { id: uid, name: getNick() } : null,
-black: hostColor === "b" ? { id: uid, name: getNick() } : null,
-winner: null,
-reason: null
+  status: "waiting",
+  fen: new Chess().fen(),
+  timeControl: time,
+  inc: inc,
+  wTime: time,
+  bTime: time,
+  lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
+  lastMove: null,
+  white: hostColor === "w" ? { id: uid, name: getNick() } : null,
+  black: hostColor === "b" ? { id: uid, name: getNick() } : null,
+  winner: null,
+  reason: null
 });
+
 const specificLobbyRef = db.ref("lobby/" + gameId);
 await specificLobbyRef.set({
-hostId: uid,
-hostName: getNick(),
-hostColor: pref,
-time: time,
-inc: inc,
-createdAt: firebase.database.ServerValue.TIMESTAMP
+  hostId: uid,
+  hostName: getNick(),
+  hostColor: pref,
+  time: time,
+  inc: inc,
+  createdAt: firebase.database.ServerValue.TIMESTAMP
 });
 specificLobbyRef.onDisconnect().remove();
-enterGame(gameId, hostColor);} catch (err) {
+enterGame(gameId, hostColor);
+} catch (err) {
 showError("Could not create game: " + err.message);
 }
 };
@@ -2208,6 +2387,7 @@ return game;
 enterGame(gameId, assignedColor);
 }
 function enterGame(gameId, color) {
+cleanupPeerSession();
 currentMode = "play";
 activeGameId = gameId;
 myColor = color;
@@ -2217,7 +2397,7 @@ premove = null;
 timeoutReported = false;
 tourneyResultReported = false;
 closePromotionModal();
-chatMessagesEl.innerHTML = 'Say hi to your opponent!';
+chatMessagesEl.innerHTML = '<div class="chat-msg system">Say hi to your opponent!</div>';
 lobbyView.classList.add("hidden");
 gameView.classList.remove("hidden");
 playSidePanel.classList.remove("hidden");
@@ -2233,8 +2413,14 @@ return;
 }
 currentGameData = g;
 chess.load(g.fen);
-if (g.status === "finished" && g.tournamentId) {
+if (g.status === "playing") {
+maybeStartAdaptivePeerJS(gameId, g);
+}
+if (g.status === "finished") {
+cleanupPeerSession();
+if (g.tournamentId) {
 recordTournamentGameOutcome(g);
+}
 }
 if (g.status === "playing" && chess.turn() === myColor && premove) {
 const pm = premove;
@@ -2252,12 +2438,12 @@ activeChatRef = db.ref("games/" + gameId + "/chat");
 activeChatRef.on("value", (snap) => {
 const msgs = snap.val();
 const uid = getMyId();
-chatMessagesEl.innerHTML = 'Say hi to your opponent!';
+chatMessagesEl.innerHTML = '<div class="chat-msg system">Say hi to your opponent!</div>';
 if (msgs) {
 Object.values(msgs).forEach((m) => {
 const div = document.createElement("div");
 div.className = "chat-msg" + (m.senderId === uid ? " me" : "");
-div.innerHTML = '' + escapeHtml(m.senderName) + ':' + escapeHtml(m.text) + '';
+div.innerHTML = '<span class="sender">' + escapeHtml(m.senderName) + ':</span><span>' + escapeHtml(m.text) + '</span>';
 appendModButtons(div, m.senderName, false);
 chatMessagesEl.appendChild(div);
 });
@@ -2273,10 +2459,20 @@ if (!isLoggedIn() || getMyGlobalBanUntil() > 0) return;
 const text = chatInput.value.trim();
 if (!text || !activeGameId) return;
 chatInput.value = "";
+const cleanText = text.substring(0, 200);
+if (p2pConnected && peerConn && peerConn.open) {
+peerConn.send({ type: "chat", senderName: getNick(), text: cleanText });
+const div = document.createElement("div");
+div.className = "chat-msg me";
+div.innerHTML = '<span class="sender">' + escapeHtml(getNick()) + ':</span><span>' + escapeHtml(cleanText) + '</span>';
+chatMessagesEl.appendChild(div);
+chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+return;
+}
 await db.ref("games/" + activeGameId + "/chat").push({
 senderId: getMyId(),
 senderName: getNick(),
-text: text.substring(0, 200),
+text: cleanText,
 ts: firebase.database.ServerValue.TIMESTAMP
 });
 };
@@ -2284,14 +2480,27 @@ drawBtn.onclick = async () => {
 if (!currentGameData || currentGameData.status !== "playing") return;
 const oppColor = myColor === "w" ? "b" : "w";
 if (currentGameData.drawOffer === oppColor) {
-await db.ref("games/" + activeGameId).update({ status: "finished", winner: "draw", reason: "Mutual agreement", drawOffer: null });
+if (p2pConnected && peerConn && peerConn.open) {
+peerConn.send({ type: "draw_accept" });
+}
+await db.ref("games/" + activeGameId).update({ fen: chess.fen(), status: "finished", winner: "draw", reason: "Mutual agreement", drawOffer: null });
 } else if (!currentGameData.drawOffer) {
+if (p2pConnected && peerConn && peerConn.open) {
+currentGameData.drawOffer = myColor;
+peerConn.send({ type: "draw_offer" });
+updateGameUI(currentGameData);
+} else {
 await db.ref("games/" + activeGameId).update({ drawOffer: myColor });
+}
 }
 };
 resignBtn.onclick = async () => {
 if (!currentGameData || currentGameData.status !== "playing") return;
+if (p2pConnected && peerConn && peerConn.open) {
+peerConn.send({ type: "resign" });
+}
 await db.ref("games/" + activeGameId).update({
+fen: chess.fen(),
 status: "finished",
 winner: myColor === "w" ? "b" : "w",
 reason: (myColor === "w" ? "White" : "Black") + " resigned",
@@ -2595,6 +2804,7 @@ tickClocks();
     }
 
     function enterStudy(studyId) {
+      cleanupPeerSession();
       currentMode = "study";
       activeStudyId = studyId;
       selectedSq = null;
@@ -2903,6 +3113,7 @@ tickClocks();
     document.getElementById("leaveStudyBtn").onclick = () => leaveBoardToLobby();
 
     function leaveBoardToLobby() {
+      cleanupPeerSession();
       if (activeGameRef) activeGameRef.off();
       if (activeChatRef) activeChatRef.off();
       if (activeStudyRef) activeStudyRef.off();
@@ -3055,12 +3266,40 @@ tickClocks();
         reason = "Draw";
       }
 
+      const nextFen = chess.fen();
+      const lastMove = { from: move.from, to: move.to };
+      const lowClockScramble = wTime < 30 || bTime < 30;
+
+      if (p2pConnected && peerConn && peerConn.open && status === "playing" && !lowClockScramble) {
+        currentGameData.fen = nextFen;
+        currentGameData.wTime = wTime;
+        currentGameData.bTime = bTime;
+        currentGameData.lastMoveAt = serverNow();
+        currentGameData.lastMove = lastMove;
+        currentGameData.drawOffer = null;
+
+        peerConn.send({
+          type: "move",
+          from: move.from,
+          to: move.to,
+          promotion: promotionPiece,
+          wTime,
+          bTime,
+          status,
+          winner,
+          reason
+        });
+
+        updateGameUI(currentGameData);
+        return;
+      }
+
       await db.ref("games/" + activeGameId).update({
-        fen: chess.fen(),
+        fen: nextFen,
         wTime,
         bTime,
         lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
-        lastMove: { from: move.from, to: move.to },
+        lastMove,
         status,
         winner,
         reason,
@@ -3247,9 +3486,23 @@ tickClocks();
         if (chess.turn() === "w") wTime = Math.max(0, wTime - elapsed);
         else bTime = Math.max(0, bTime - elapsed);
 
+        if ((wTime < 30 || bTime < 30) && (p2pConnected || p2pFallbackTimer)) {
+          cleanupPeerSession();
+          updateP2PBadge("Firebase (<30s)", false);
+          if (chess.turn() !== myColor) {
+            db.ref("games/" + activeGameId).update({
+              fen: chess.fen(),
+              wTime,
+              bTime
+            });
+          }
+        }
+
         if ((wTime <= 0 || bTime <= 0) && !timeoutReported) {
           timeoutReported = true;
+          cleanupPeerSession();
           db.ref("games/" + activeGameId).update({
+            fen: chess.fen(),
             status: "finished",
             wTime,
             bTime,
@@ -3285,4 +3538,3 @@ tickClocks();
 </script>
 </body>
 </html>
-    
