@@ -180,7 +180,7 @@
     .nav-bar button { padding: 8px 4px; font-size: 0.9rem; background: #33302c; }
     .nav-bar button:hover { background: #46423d; }
     .move-list {
-      height: 120px;
+      height: 115px;
       overflow-y: auto;
       background: #1e1c19;
       border: 1px solid var(--border);
@@ -197,8 +197,8 @@
     .move-chip:hover { background: #33302c; }
     .move-chip.active { background: var(--accent); color: #fff; font-weight: 700; }
     .move-chip.has-note::after { content: " •"; color: #f0d9b5; }
-    .study-note-box { width: 100%; height: 60px; resize: none; font-size: 0.86rem; background: #181614; }
-    .import-box { width: 100%; height: 48px; resize: none; font-size: 0.82rem; font-family: monospace; background: #181614; }
+    .study-note-box { width: 100%; height: 56px; resize: none; font-size: 0.86rem; background: #181614; }
+    .import-box { width: 100%; height: 46px; resize: none; font-size: 0.82rem; font-family: monospace; background: #181614; }
     .study-guest-banner { padding: 8px 10px; background: #1e1c19; border-left: 3px solid #d49b38; font-size: 0.84rem; color: #e6d3b3; }
     #errorBanner { background: #6b2020; color: #ffd6d6; padding: 12px 16px; border-radius: 6px; margin-bottom: 16px; font-size: 0.9rem; }
   </style>
@@ -487,6 +487,18 @@
           <button id="loadFenPgnBtn" class="secondary" style="padding:7px;">Load FEN / PGN</button>
         </div>
 
+        <!-- LIVE STUDY CHAT -->
+        <div class="chat-box">
+          <div class="chat-header">Study Chat</div>
+          <div id="studyChatMessages" class="chat-messages" style="height:125px;">
+            <div class="chat-msg system">Discuss variations and ideas live!</div>
+          </div>
+          <form id="studyChatForm" class="chat-input-row">
+            <input type="text" id="studyChatInput" placeholder="Message study room..." maxlength="200" autocomplete="off" />
+            <button type="submit">Send</button>
+          </form>
+        </div>
+
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button id="toggleVisibilityBtn" class="secondary hidden" style="flex:1; padding:7px;">Make Private</button>
           <button id="copyPgnBtn" class="secondary" style="flex:1; padding:7px;">Copy PGN</button>
@@ -618,6 +630,7 @@
       if (proof) {
         await db.ref("studies/" + studyId).update({ ownerProof: proof, deleteProof: proof });
       }
+      await db.ref("studyChats/" + studyId).remove();
       await db.ref("studies/" + studyId).remove();
     }
 
@@ -844,6 +857,8 @@
     const studyOwnerNoteBtns = document.getElementById("studyOwnerNoteBtns");
     const studyOwnerImportWrap = document.getElementById("studyOwnerImportWrap");
     const importFenPgnInput = document.getElementById("importFenPgnInput");
+    const studyChatMessagesEl = document.getElementById("studyChatMessages");
+    const studyChatInput = document.getElementById("studyChatInput");
     const toggleVisibilityBtn = document.getElementById("toggleVisibilityBtn");
     const deleteInsideStudyBtn = document.getElementById("deleteInsideStudyBtn");
 
@@ -863,6 +878,7 @@
 
     let activeStudyId = null;
     let activeStudyRef = null;
+    let activeStudyChatRef = null;
     let currentStudyData = null;
     let studyChapterIndex = 0;
     let studyStepIndex = -1;
@@ -1740,6 +1756,26 @@
       toggleVisibilityBtn.textContent = isPrivate ? "Make Public" : "Make Private";
     }
 
+    function renderStudyChatMessages(msgs) {
+      const uid = getMyId();
+      studyChatMessagesEl.innerHTML = '<div class="chat-msg system">Discuss variations and ideas live!</div>';
+      if (msgs) {
+        Object.values(msgs).forEach((m) => {
+          const div = document.createElement("div");
+          div.className = "chat-msg" + (m.senderId === uid ? " me" : "");
+          const isHost = currentStudyData && m.senderId === currentStudyData.hostId;
+          const senderKey = (m.senderName || "").toLowerCase();
+          const isCollab = !isHost && currentStudyData && currentStudyData.collaborators && currentStudyData.collaborators[senderKey] === true;
+          const roleTag = isHost
+            ? ' <span class="badge public" style="padding:1px 5px; font-size:0.68rem;">Host</span>'
+            : (isCollab ? ' <span class="badge collab" style="padding:1px 5px; font-size:0.68rem;">Collab</span>' : '');
+          div.innerHTML = '<span class="sender">' + escapeHtml(m.senderName) + roleTag + ':</span><span>' + escapeHtml(m.text) + '</span>';
+          studyChatMessagesEl.appendChild(div);
+        });
+      }
+      studyChatMessagesEl.scrollTop = studyChatMessagesEl.scrollHeight;
+    }
+
     function enterStudy(studyId) {
       currentMode = "study";
       activeStudyId = studyId;
@@ -1750,6 +1786,7 @@
       studyChapterIndex = 0;
       studyStepIndex = -1;
       collabStatusMsg.classList.add("hidden");
+      studyChatMessagesEl.innerHTML = '<div class="chat-msg system">Discuss variations and ideas live!</div>';
       closePromotionModal();
 
       lobbyView.classList.add("hidden");
@@ -1796,7 +1833,26 @@
         applyStudyPermissions();
         syncStudyBoardToStep();
       });
+
+      if (activeStudyChatRef) activeStudyChatRef.off();
+      activeStudyChatRef = db.ref("studyChats/" + studyId);
+      activeStudyChatRef.on("value", (snap) => {
+        renderStudyChatMessages(snap.val());
+      });
     }
+
+    document.getElementById("studyChatForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const text = studyChatInput.value.trim();
+      if (!text || !activeStudyId) return;
+      studyChatInput.value = "";
+      await db.ref("studyChats/" + activeStudyId).push({
+        senderId: getMyId(),
+        senderName: getNick(),
+        text: text.substring(0, 200),
+        ts: firebase.database.ServerValue.TIMESTAMP
+      });
+    };
 
     chapterSelect.onchange = async () => {
       if (!activeStudyId || !currentStudyData) return;
@@ -2030,6 +2086,7 @@
       if (activeGameRef) activeGameRef.off();
       if (activeChatRef) activeChatRef.off();
       if (activeStudyRef) activeStudyRef.off();
+      if (activeStudyChatRef) activeStudyChatRef.off();
       if (clockInterval) clearInterval(clockInterval);
       closePromotionModal();
       activeGameId = null;
