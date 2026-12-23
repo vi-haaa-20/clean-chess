@@ -40,6 +40,7 @@
     .badge { padding: 4px 9px; border-radius: 4px; font-size: 0.8rem; background: #383531; color: var(--text-bright); }
     .badge.private { background: #6b3a1e; color: #ffdcb8; }
     .badge.public { background: #264d2b; color: #c8f5ce; }
+    .badge.collab { background: #24486b; color: #cde6ff; }
     .unread-pill { background: #d94343; color: #fff; font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 10px; margin-left: 5px; }
     .hidden { display: none !important; }
 
@@ -170,11 +171,16 @@
     .chapter-row { display: flex; gap: 6px; align-items: center; }
     .chapter-row select { flex: 1; min-width: 0; padding: 6px 8px; font-size: 0.86rem; background: #181614; }
     .chapter-row button { padding: 6px 9px; font-size: 0.8rem; }
+    .collab-bar { display: flex; flex-direction: column; gap: 6px; background: #1e1c19; border: 1px solid var(--border); border-radius: 4px; padding: 8px; }
+    .collab-chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    .collab-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 12px; background: #283645; color: #d6ebff; font-size: 0.78rem; }
+    .collab-chip button { background: transparent; color: #ff9c9c; padding: 0 2px; font-size: 0.9rem; line-height: 1; }
+    .collab-chip button:hover { background: transparent; color: #ff5c5c; }
     .nav-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
     .nav-bar button { padding: 8px 4px; font-size: 0.9rem; background: #33302c; }
     .nav-bar button:hover { background: #46423d; }
     .move-list {
-      height: 125px;
+      height: 120px;
       overflow-y: auto;
       background: #1e1c19;
       border: 1px solid var(--border);
@@ -191,8 +197,8 @@
     .move-chip:hover { background: #33302c; }
     .move-chip.active { background: var(--accent); color: #fff; font-weight: 700; }
     .move-chip.has-note::after { content: " •"; color: #f0d9b5; }
-    .study-note-box { width: 100%; height: 64px; resize: none; font-size: 0.86rem; background: #181614; }
-    .import-box { width: 100%; height: 50px; resize: none; font-size: 0.82rem; font-family: monospace; background: #181614; }
+    .study-note-box { width: 100%; height: 60px; resize: none; font-size: 0.86rem; background: #181614; }
+    .import-box { width: 100%; height: 48px; resize: none; font-size: 0.82rem; font-family: monospace; background: #181614; }
     .study-guest-banner { padding: 8px 10px; background: #1e1c19; border-left: 3px solid #d49b38; font-size: 0.84rem; color: #e6d3b3; }
     #errorBanner { background: #6b2020; color: #ffd6d6; padding: 12px 16px; border-radius: 6px; margin-bottom: 16px; font-size: 0.9rem; }
   </style>
@@ -291,12 +297,12 @@
           <input type="text" id="studyTitleInput" placeholder="Study Title (e.g., Sicilian Najdorf)" maxlength="36" style="flex:1; min-width:180px;" />
           <select id="studyVisibilitySelect" title="Study Visibility">
             <option value="public" selected>Public (Everyone can view)</option>
-            <option value="private">Private (Only you)</option>
+            <option value="private">Private (Only you &amp; collaborators)</option>
           </select>
           <button id="createStudyBtn">+ Create Live Study</button>
         </div>
         <div id="studyGuestLoginPrompt" class="controls-row hidden" style="justify-content:space-between;">
-          <span style="font-size:0.9rem; color:#d8d5d0;">Guests can browse and view all <b>Public</b> studies. Log in or register to create your own public or private studies.</span>
+          <span style="font-size:0.9rem; color:#d8d5d0;">Guests can browse and view all <b>Public</b> studies. Log in or register to create studies or collaborate with others.</span>
           <button id="studyPromptLoginBtn" style="padding:7px 14px;">Login to Create Study</button>
         </div>
       </div>
@@ -425,6 +431,22 @@
           </div>
         </div>
 
+        <!-- COLLABORATORS BAR (REGISTERED ACCOUNTS ONLY) -->
+        <div class="collab-bar">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:0.76rem; text-transform:uppercase; color:#8c8a86;">Collaborators (Registered)</span>
+            <span id="studyRoleBadge" class="badge">Viewer</span>
+          </div>
+          <div id="studyCollabList" class="collab-chips">
+            <span style="font-size:0.8rem; color:#8c8a86;">Owner only</span>
+          </div>
+          <div id="studyAddCollabRow" class="chapter-row hidden">
+            <input type="text" id="addCollabInput" placeholder="Registered username..." maxlength="18" style="flex:1; min-width:0; padding:6px 8px; font-size:0.84rem; background:#181614;" />
+            <button id="addCollabBtn" style="padding:6px 10px; font-size:0.8rem;">+ Add</button>
+          </div>
+          <div id="collabStatusMsg" class="auth-error hidden" style="font-size:0.78rem;"></div>
+        </div>
+
         <!-- CHAPTER SELECTOR & CONTROLS -->
         <div class="chapter-bar">
           <div class="chapter-row">
@@ -438,7 +460,7 @@
         </div>
 
         <div id="studyReadOnlyNotice" class="study-guest-banner hidden">
-          View-only mode: Only the study creator can edit chapters, moves, or notes.
+          View-only mode: Only the study host or invited registered collaborators can edit moves, chapters, or notes.
         </div>
 
         <div class="nav-bar">
@@ -543,7 +565,7 @@
     const isLoggedIn = () => Boolean(loggedInUser);
     const getMyId = () => loggedInUser ? ("u_" + loggedInUser.toLowerCase()) : guestId;
 
-    async function getStudyOwnerProof(studyId) {
+    async function ensurePassHash() {
       if (!loggedInUser) return "";
       let pHash = storedPassHash;
       if (!pHash) {
@@ -554,18 +576,45 @@
           localStorage.setItem("chess_pass_hash", pHash);
         }
       }
+      return pHash;
+    }
+
+    async function getStudyUserProof(studyId) {
+      const pHash = await ensurePassHash();
+      if (!pHash) return "";
       return await hashSha1(studyId + ":" + pHash);
     }
 
-    async function updateOwnedStudy(studyId, patch) {
-      const proof = await getStudyOwnerProof(studyId);
+    function isCollaboratorOnStudy(studyObj) {
+      if (!studyObj || !isLoggedIn() || !loggedInUser) return false;
+      const myKey = loggedInUser.toLowerCase();
+      return Boolean(studyObj.collaborators && studyObj.collaborators[myKey] === true);
+    }
+
+    function canAccessPrivateStudy(studyObj) {
+      if (!studyObj) return false;
+      if ((studyObj.visibility || "public") !== "private") return true;
+      if (!isLoggedIn()) return false;
+      return studyObj.hostId === getMyId() || isCollaboratorOnStudy(studyObj);
+    }
+
+    async function updateEditableStudy(studyId, patch) {
+      if (!isLoggedIn() || !currentStudyData) return;
+      const proof = await getStudyUserProof(studyId);
       const payload = Object.assign({}, patch);
-      if (proof) payload.ownerProof = proof;
+      if (isStudyOwner()) {
+        if (proof) payload.ownerProof = proof;
+      } else if (isCollaboratorOnStudy(currentStudyData)) {
+        payload.contributor = loggedInUser;
+        if (proof) payload.contributorProof = proof;
+      } else {
+        return;
+      }
       await db.ref("studies/" + studyId).update(payload);
     }
 
     async function deleteOwnedStudy(studyId) {
-      const proof = await getStudyOwnerProof(studyId);
+      const proof = await getStudyUserProof(studyId);
       if (proof) {
         await db.ref("studies/" + studyId).update({ ownerProof: proof, deleteProof: proof });
       }
@@ -664,7 +713,7 @@
       renderStudiesTable(latestStudiesSnapshot);
       refreshDmStudyDropdown();
       if (currentMode === "study" && currentStudyData) {
-        if (currentStudyData.visibility === "private" && currentStudyData.hostId !== getMyId()) {
+        if (!canAccessPrivateStudy(currentStudyData)) {
           leaveBoardToLobby();
           return;
         }
@@ -674,7 +723,7 @@
 
     openAuthModalBtn.onclick = () => openAuthModal();
     document.getElementById("studyPromptLoginBtn").onclick = () => {
-      openAuthModal("Log in or create a free account to build and save public or private chess studies.");
+      openAuthModal("Log in or create a free account to build and collaborate on chess studies.");
     };
     document.getElementById("inboxPromptLoginBtn").onclick = () => {
       openAuthModal("Log in or register a free account to send and receive direct messages.");
@@ -780,6 +829,11 @@
     const studyHeaderTitle = document.getElementById("studyHeaderTitle");
     const studyVisibilityBadge = document.getElementById("studyVisibilityBadge");
     const studyHostBadge = document.getElementById("studyHostBadge");
+    const studyRoleBadge = document.getElementById("studyRoleBadge");
+    const studyCollabList = document.getElementById("studyCollabList");
+    const studyAddCollabRow = document.getElementById("studyAddCollabRow");
+    const addCollabInput = document.getElementById("addCollabInput");
+    const collabStatusMsg = document.getElementById("collabStatusMsg");
     const chapterSelect = document.getElementById("chapterSelect");
     const addChapterBtn = document.getElementById("addChapterBtn");
     const chapterOwnerActions = document.getElementById("chapterOwnerActions");
@@ -815,6 +869,7 @@
     let studyOrientation = "w";
 
     const isStudyOwner = () => Boolean(currentStudyData && isLoggedIn() && currentStudyData.hostId === getMyId());
+    const canEditStudy = () => Boolean(currentStudyData && isLoggedIn() && (isStudyOwner() || isCollaboratorOnStudy(currentStudyData)));
 
     function switchMainTab(tabName) {
       tabPlayBtn.classList.toggle("active", tabName === "play");
@@ -856,11 +911,7 @@
       const sel = document.getElementById("dmStudySelect");
       if (!sel) return;
       sel.innerHTML = "";
-      const myUid = getMyId();
-      const visibleStudies = Object.entries(latestStudiesSnapshot || {}).filter(([, item]) => {
-        const vis = item.visibility || "public";
-        return vis === "public" || (isLoggedIn() && item.hostId === myUid);
-      });
+      const visibleStudies = Object.entries(latestStudiesSnapshot || {}).filter(([, item]) => canAccessPrivateStudy(item));
       if (visibleStudies.length === 0) {
         const opt = document.createElement("option");
         opt.value = "";
@@ -1200,13 +1251,7 @@
 
     function renderStudiesTable(data) {
       const myUid = getMyId();
-      const entries = Object.entries(data || {}).filter(([, item]) => {
-        const vis = item.visibility || "public";
-        if (vis === "private") {
-          return isLoggedIn() && item.hostId === myUid;
-        }
-        return true;
-      });
+      const entries = Object.entries(data || {}).filter(([, item]) => canAccessPrivateStudy(item));
 
       studyTableBody.innerHTML = "";
 
@@ -1221,15 +1266,18 @@
         const chapters = getNormalizedChapters(item);
         const chapterCount = chapters.length;
         const isMine = isLoggedIn() && item.hostId === myUid;
+        const isCollab = isCollaboratorOnStudy(item);
         const isPrivate = (item.visibility || "public") === "private";
+        const actionLabel = isMine ? "Open Study" : (isCollab ? "Collaborate" : "View Study");
 
         tr.innerHTML =
-          '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(item.title || "Untitled Study") + '</td>' +
+          '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(item.title || "Untitled Study") +
+          (isCollab ? ' <span class="badge collab" style="margin-left:5px;">Collab</span>' : '') + '</td>' +
           '<td>' + escapeHtml(item.hostName || "Host") + '</td>' +
           '<td><span class="badge ' + (isPrivate ? "private" : "public") + '">' + (isPrivate ? "Private" : "Public") + '</span></td>' +
           '<td>' + chapterCount + (chapterCount === 1 ? ' ch' : ' chs') + '</td>' +
           '<td style="display:flex; gap:6px;">' +
-            '<button class="open-study-btn" data-id="' + studyId + '">' + (isMine ? "Open Study" : "View Study") + '</button>' +
+            '<button class="open-study-btn" data-id="' + studyId + '">' + actionLabel + '</button>' +
             (isMine ? '<button class="danger del-study-btn" data-id="' + studyId + '">Delete</button>' : '') +
           '</td>';
         studyTableBody.appendChild(tr);
@@ -1505,7 +1553,7 @@
     }
 
     // ==========================================
-    // 3. MULTI-CHAPTER LIVE STUDY HANDLERS
+    // 3. MULTI-CHAPTER & COLLABORATIVE STUDY HANDLERS
     // ==========================================
     function getActiveChapter() {
       const chapters = getNormalizedChapters(currentStudyData);
@@ -1514,10 +1562,10 @@
     }
 
     async function saveStudyChapters(updatedChapters, nextActiveChapterIdx) {
-      if (!activeStudyId || !isStudyOwner()) return;
+      if (!activeStudyId || !canEditStudy()) return;
       const safeChIdx = Math.max(0, Math.min(nextActiveChapterIdx, updatedChapters.length - 1));
       const activeCh = updatedChapters[safeChIdx];
-      await updateOwnedStudy(activeStudyId, {
+      await updateEditableStudy(activeStudyId, {
         chapters: updatedChapters,
         activeChapter: safeChIdx,
         startFen: activeCh.startFen,
@@ -1541,7 +1589,7 @@
 
       const newStudyRef = db.ref("studies").push();
       const studyId = newStudyRef.key;
-      const ownerProof = await getStudyOwnerProof(studyId);
+      const ownerProof = await getStudyUserProof(studyId);
       const startFen = new Chess().fen();
 
       const firstChapter = {
@@ -1558,6 +1606,7 @@
         hostId: getMyId(),
         hostName: getNick(),
         ownerProof,
+        collaborators: {},
         activeChapter: 0,
         chapters: [firstChapter],
         startFen,
@@ -1569,27 +1618,123 @@
       enterStudy(studyId);
     };
 
+    function renderCollaboratorsUI() {
+      if (!currentStudyData) return;
+      const owner = isStudyOwner();
+      const collabMap = currentStudyData.collaborators || {};
+      const collabKeys = Object.keys(collabMap).filter(k => collabMap[k] === true);
+
+      studyCollabList.innerHTML = "";
+      if (collabKeys.length === 0) {
+        const emptySpan = document.createElement("span");
+        emptySpan.style.fontSize = "0.8rem";
+        emptySpan.style.color = "#8c8a86";
+        emptySpan.textContent = "None yet (Host only)";
+        studyCollabList.appendChild(emptySpan);
+      } else {
+        collabKeys.forEach((cKey) => {
+          const chip = document.createElement("span");
+          chip.className = "collab-chip";
+          chip.textContent = cKey;
+          if (owner) {
+            const rmBtn = document.createElement("button");
+            rmBtn.type = "button";
+            rmBtn.title = "Remove collaborator";
+            rmBtn.innerHTML = "&times;";
+            rmBtn.onclick = () => removeStudyCollaborator(cKey);
+            chip.appendChild(rmBtn);
+          }
+          studyCollabList.appendChild(chip);
+        });
+      }
+
+      studyAddCollabRow.classList.toggle("hidden", !owner);
+    }
+
+    document.getElementById("addCollabBtn").onclick = async () => {
+      if (!activeStudyId || !currentStudyData || !isStudyOwner()) return;
+      collabStatusMsg.classList.add("hidden");
+      const rawName = addCollabInput.value.trim();
+      if (!rawName) return;
+
+      const targetKey = rawName.toLowerCase();
+      if (targetKey === "anonymous") {
+        collabStatusMsg.textContent = "Guests (Anonymous) cannot be collaborators.";
+        collabStatusMsg.classList.remove("hidden");
+        return;
+      }
+      if (loggedInUser && targetKey === loggedInUser.toLowerCase()) {
+        collabStatusMsg.textContent = "You are already the study host.";
+        collabStatusMsg.classList.remove("hidden");
+        return;
+      }
+
+      const userSnap = await db.ref("users/" + targetKey).once("value");
+      if (!userSnap.exists()) {
+        collabStatusMsg.textContent = 'Registered user "' + rawName + '" not found.';
+        collabStatusMsg.classList.remove("hidden");
+        return;
+      }
+
+      const updatedCollabs = Object.assign({}, currentStudyData.collaborators || {});
+      updatedCollabs[targetKey] = true;
+
+      const ownerProof = await getStudyUserProof(activeStudyId);
+      const patch = { collaborators: updatedCollabs };
+      if (ownerProof) patch.ownerProof = ownerProof;
+
+      await db.ref("studies/" + activeStudyId).update(patch);
+      addCollabInput.value = "";
+    };
+
+    async function removeStudyCollaborator(collabKey) {
+      if (!activeStudyId || !currentStudyData || !isStudyOwner()) return;
+      const updatedCollabs = Object.assign({}, currentStudyData.collaborators || {});
+      delete updatedCollabs[collabKey];
+
+      const ownerProof = await getStudyUserProof(activeStudyId);
+      const patch = { collaborators: updatedCollabs };
+      if (ownerProof) patch.ownerProof = ownerProof;
+
+      await db.ref("studies/" + activeStudyId).update(patch);
+    }
+
     function applyStudyPermissions() {
       if (!currentStudyData) return;
       const owner = isStudyOwner();
+      const editor = canEditStudy();
       const isPrivate = (currentStudyData.visibility || "public") === "private";
       const chapters = getNormalizedChapters(currentStudyData);
 
       studyVisibilityBadge.textContent = isPrivate ? "Private" : "Public";
       studyVisibilityBadge.className = "badge " + (isPrivate ? "private" : "public");
 
-      addChapterBtn.classList.toggle("hidden", !owner);
-      chapterOwnerActions.classList.toggle("hidden", !owner);
+      if (owner) {
+        studyRoleBadge.textContent = "Host";
+        studyRoleBadge.className = "badge public";
+      } else if (editor) {
+        studyRoleBadge.textContent = "Collaborator";
+        studyRoleBadge.className = "badge collab";
+      } else {
+        studyRoleBadge.textContent = "View Only";
+        studyRoleBadge.className = "badge";
+      }
+
+      renderCollaboratorsUI();
+
+      addChapterBtn.classList.toggle("hidden", !editor);
+      chapterOwnerActions.classList.toggle("hidden", !editor);
       deleteChapterBtn.disabled = chapters.length <= 1;
 
-      studyReadOnlyNotice.classList.toggle("hidden", owner);
-      studyNoteInput.readOnly = !owner;
-      studyNoteInput.placeholder = owner
+      studyReadOnlyNotice.classList.toggle("hidden", editor);
+      studyNoteInput.readOnly = !editor;
+      studyNoteInput.placeholder = editor
         ? "Write notes for this move (syncs live)..."
-        : "Read-only annotation from the study creator.";
+        : "Read-only annotation from the study editors.";
 
-      studyOwnerNoteBtns.classList.toggle("hidden", !owner);
-      studyOwnerImportWrap.classList.toggle("hidden", !owner);
+      studyOwnerNoteBtns.classList.toggle("hidden", !editor);
+      studyOwnerImportWrap.classList.toggle("hidden", !editor);
+
       deleteInsideStudyBtn.classList.toggle("hidden", !owner);
       toggleVisibilityBtn.classList.toggle("hidden", !owner);
       toggleVisibilityBtn.textContent = isPrivate ? "Make Public" : "Make Private";
@@ -1604,6 +1749,7 @@
       studyOrientation = "w";
       studyChapterIndex = 0;
       studyStepIndex = -1;
+      collabStatusMsg.classList.add("hidden");
       closePromotionModal();
 
       lobbyView.classList.add("hidden");
@@ -1620,7 +1766,7 @@
           return;
         }
 
-        if ((s.visibility || "public") === "private" && (!isLoggedIn() || s.hostId !== getMyId())) {
+        if (!canAccessPrivateStudy(s)) {
           alert("This study is private.");
           leaveBoardToLobby();
           return;
@@ -1632,7 +1778,7 @@
         studyHostBadge.textContent = "Host: " + (s.hostName || "User");
 
         const chapters = getNormalizedChapters(s);
-        if (isStudyOwner() || isFirstLoad) {
+        if (canEditStudy() || isFirstLoad) {
           const remoteCh = typeof s.activeChapter === "number" ? s.activeChapter : 0;
           studyChapterIndex = Math.max(0, Math.min(remoteCh, chapters.length - 1));
         } else {
@@ -1641,7 +1787,7 @@
 
         const activeCh = chapters[studyChapterIndex];
         const maxIdx = activeCh.moves.length - 1;
-        if (isStudyOwner() || isFirstLoad) {
+        if (canEditStudy() || isFirstLoad) {
           studyStepIndex = typeof activeCh.currentStep === "number" ? Math.min(activeCh.currentStep, maxIdx) : maxIdx;
         } else {
           studyStepIndex = Math.max(-1, Math.min(studyStepIndex, maxIdx));
@@ -1660,7 +1806,7 @@
       selectedSq = null;
       legalTargets = [];
 
-      if (isStudyOwner()) {
+      if (canEditStudy()) {
         await saveStudyChapters(chapters, safeIdx);
       } else {
         studyChapterIndex = safeIdx;
@@ -1671,7 +1817,7 @@
     };
 
     addChapterBtn.onclick = async () => {
-      if (!activeStudyId || !currentStudyData || !isStudyOwner()) return;
+      if (!activeStudyId || !currentStudyData || !canEditStudy()) return;
       const chapters = getNormalizedChapters(currentStudyData);
       const defaultName = "Chapter " + (chapters.length + 1);
       const entered = prompt("New chapter name:", defaultName);
@@ -1691,7 +1837,7 @@
     };
 
     document.getElementById("renameChapterBtn").onclick = async () => {
-      if (!activeStudyId || !currentStudyData || !isStudyOwner()) return;
+      if (!activeStudyId || !currentStudyData || !canEditStudy()) return;
       const { chapters, chapter, safeIdx } = getActiveChapter();
       const entered = prompt("Rename chapter:", chapter.title);
       if (entered === null) return;
@@ -1701,7 +1847,7 @@
     };
 
     deleteChapterBtn.onclick = async () => {
-      if (!activeStudyId || !currentStudyData || !isStudyOwner()) return;
+      if (!activeStudyId || !currentStudyData || !canEditStudy()) return;
       const { chapters, chapter, safeIdx } = getActiveChapter();
       if (chapters.length <= 1) {
         alert("A study must have at least one chapter.");
@@ -1718,7 +1864,10 @@
     toggleVisibilityBtn.onclick = async () => {
       if (!activeStudyId || !isStudyOwner()) return;
       const nextVis = (currentStudyData.visibility || "public") === "private" ? "public" : "private";
-      await updateOwnedStudy(activeStudyId, { visibility: nextVis });
+      const ownerProof = await getStudyUserProof(activeStudyId);
+      const patch = { visibility: nextVis };
+      if (ownerProof) patch.ownerProof = ownerProof;
+      await db.ref("studies/" + activeStudyId).update(patch);
     };
 
     deleteInsideStudyBtn.onclick = async () => {
@@ -1787,7 +1936,7 @@
       selectedSq = null;
       legalTargets = [];
 
-      if (isStudyOwner()) {
+      if (canEditStudy()) {
         chapters[safeIdx].currentStep = clamped;
         await saveStudyChapters(chapters, safeIdx);
       } else {
@@ -1809,7 +1958,7 @@
     };
 
     document.getElementById("saveNoteBtn").onclick = async () => {
-      if (!activeStudyId || !isStudyOwner()) return;
+      if (!activeStudyId || !canEditStudy()) return;
       const { chapters, safeIdx } = getActiveChapter();
       const noteText = studyNoteInput.value.trim();
       const updatedNotes = Object.assign({}, chapters[safeIdx].notes || {});
@@ -1820,7 +1969,7 @@
     };
 
     document.getElementById("truncateStudyBtn").onclick = async () => {
-      if (!activeStudyId || !currentStudyData || !isStudyOwner()) return;
+      if (!activeStudyId || !currentStudyData || !canEditStudy()) return;
       const { chapters, safeIdx } = getActiveChapter();
       const trimmedMoves = chapters[safeIdx].moves.slice(0, studyStepIndex + 1);
       chapters[safeIdx].moves = trimmedMoves;
@@ -1829,7 +1978,7 @@
     };
 
     document.getElementById("loadFenPgnBtn").onclick = async () => {
-      if (!activeStudyId || !isStudyOwner()) return;
+      if (!activeStudyId || !canEditStudy()) return;
       const raw = importFenPgnInput.value.trim();
       if (!raw) return;
 
@@ -1916,7 +2065,7 @@
       }
 
       const inCheckColor = chess.in_check() ? chess.turn() : null;
-      const canInteractStudy = currentMode === "study" && isStudyOwner();
+      const canInteractStudy = currentMode === "study" && canEditStudy();
 
       for (let r = 0; r < 8; r++) {
         for (let f = 0; f < 8; f++) {
@@ -1998,7 +2147,7 @@
       legalTargets = [];
 
       if (currentMode === "study") {
-        if (!isStudyOwner()) return;
+        if (!canEditStudy()) return;
         const { chapters, safeIdx } = getActiveChapter();
         const baseMoves = chapters[safeIdx].moves.slice(0, studyStepIndex + 1);
         baseMoves.push(move.san);
@@ -2044,7 +2193,7 @@
 
     async function handleSquareClick(sqName) {
       if (pendingPromo) return;
-      if (currentMode === "study" && !isStudyOwner()) return;
+      if (currentMode === "study" && !canEditStudy()) return;
 
       if (currentMode === "play") {
         if (!currentGameData || currentGameData.status !== "playing") return;
@@ -2119,7 +2268,7 @@
     boardEl.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 && e.pointerType === "mouse") return;
       if (pendingPromo) return;
-      if (currentMode === "study" && !isStudyOwner()) return;
+      if (currentMode === "study" && !canEditStudy()) return;
 
       const sqDiv = e.target.closest(".sq");
       if (!sqDiv || !sqDiv.dataset.sq) return;
