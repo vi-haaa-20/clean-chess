@@ -30,6 +30,7 @@
     .badge.public { background: #264d2b; color: #c8f5ce; }
     .badge.collab { background: #24486b; color: #cde6ff; }
     .badge.gold { background: #6b5316; color: #ffe79e; }
+    .rating-tag { font-family: monospace; font-size: 0.82rem; color: #b6f279; background: #222b1a; border: 1px solid #3c5426; padding: 1px 6px; border-radius: 4px; margin-left: 5px; font-weight: 700; }
     .unread-pill { background: #d94343; color: #fff; font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 10px; margin-left: 5px; }
     .hidden { display: none !important; }
     .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); display: flex; justify-content: center; align-items: center; z-index: 1000; padding: 16px; }
@@ -130,11 +131,13 @@
   <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
     <span id="guestUserBadge" class="badge">Anonymous</span>
     <span id="loggedUserBadge" class="badge hidden" style="background:#2d5a1e;"></span>
+    <button id="openProfileModalBtn" class="secondary hidden" style="padding:6px 12px; font-size:0.85rem;">Profile &amp; Ratings</button>
     <button id="openAuthModalBtn" class="secondary" style="padding:6px 12px; font-size:0.85rem;">Login / Register</button>
     <button id="logoutBtn" class="secondary hidden" style="padding:6px 12px; font-size:0.85rem;">Logout</button>
     <span id="connectionStatus" class="badge">Connecting...</span>
   </div>
 </header>
+
 <div id="authModal" class="modal-backdrop hidden">
   <div class="modal-card">
     <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -152,6 +155,52 @@
   </div>
 </div>
 
+<div id="profileModal" class="modal-backdrop hidden">
+  <div class="modal-card" style="max-width:490px;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3>&#128100; Player Profile (Lichess Glicko-2)</h3>
+      <button id="closeProfileModalBtn" class="secondary" style="padding:4px 10px;">&times;</button>
+    </div>
+    <div style="display:flex; gap:6px;">
+      <input type="text" id="profileSearchInput" placeholder="Search registered username..." maxlength="18" style="flex:1;" />
+      <button id="profileSearchBtn" style="padding:8px 12px;">Lookup</button>
+    </div>
+    <div style="background:#1e1c19; border:1px solid var(--border); border-radius:6px; padding:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <strong id="profName" style="color:var(--text-bright); font-size:1.12rem;">Player</strong>
+        <span id="profRecord" style="font-size:0.82rem; color:#9c9a96;">0W / 0D / 0L</span>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;">
+        <div style="background:#262421; padding:9px 6px; border-radius:5px; border:1px solid var(--border);">
+          <div style="font-size:0.74rem; text-transform:uppercase; color:#8c8a86;">&#9889; Bullet</div>
+          <div id="profBullet" style="font-size:1.25rem; font-weight:800; color:#b6f279; font-family:monospace; margin-top:2px;">1500?</div>
+          <div id="profBulletRd" style="font-size:0.7rem; color:#8c8a86;">RD 500</div>
+        </div>
+        <div style="background:#262421; padding:9px 6px; border-radius:5px; border:1px solid var(--border);">
+          <div style="font-size:0.74rem; text-transform:uppercase; color:#8c8a86;">&#128293; Blitz</div>
+          <div id="profBlitz" style="font-size:1.25rem; font-weight:800; color:#b6f279; font-family:monospace; margin-top:2px;">1500?</div>
+          <div id="profBlitzRd" style="font-size:0.7rem; color:#8c8a86;">RD 500</div>
+        </div>
+        <div style="background:#262421; padding:9px 6px; border-radius:5px; border:1px solid var(--border);">
+          <div style="font-size:0.74rem; text-transform:uppercase; color:#8c8a86;">&#9201; Rapid</div>
+          <div id="profRapid" style="font-size:1.25rem; font-weight:800; color:#b6f279; font-family:monospace; margin-top:2px;">1500?</div>
+          <div id="profRapidRd" style="font-size:0.7rem; color:#8c8a86;">RD 500</div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+        <span style="font-size:0.78rem; text-transform:uppercase; color:#8c8a86;">Leaderboard</span>
+        <select id="leaderboardPoolSelect" style="padding:4px 8px; font-size:0.8rem;">
+          <option value="blitz" selected>Blitz</option>
+          <option value="bullet">Bullet</option>
+          <option value="rapid">Rapid</option>
+        </select>
+      </div>
+      <div id="leaderboardList" style="max-height:155px; overflow-y:auto; background:#1e1c19; border:1px solid var(--border); border-radius:4px; padding:6px; display:flex; flex-direction:column; gap:4px; font-size:0.86rem;"></div>
+    </div>
+  </div>
+</div>
 <div class="container">
   <div id="errorBanner" class="hidden"></div>
 
@@ -368,9 +417,15 @@
 
       <div id="playSidePanel" class="side-panel">
         <div id="gameTourneyBadge" class="badge gold hidden" style="text-align:center;">&#127942; Arena Tournament Match</div>
-        <div class="player-bar"><span id="topPlayerName">Opponent</span><span id="topClock" class="clock">05:00</span></div>
+        <div class="player-bar">
+          <div><span id="topPlayerName">Opponent</span><span id="topPlayerRating" class="rating-tag hidden">1500?</span></div>
+          <span id="topClock" class="clock">05:00</span>
+        </div>
         <div id="gameStatus" class="status-box">Waiting for opponent...</div>
-        <div class="player-bar"><span id="bottomPlayerName">You</span><span id="bottomClock" class="clock">05:00</span></div>
+        <div class="player-bar">
+          <div><span id="bottomPlayerName">You</span><span id="bottomPlayerRating" class="rating-tag hidden">1500?</span></div>
+          <span id="bottomClock" class="clock">05:00</span>
+        </div>
 
         <div class="chat-box">
           <div class="chat-header"><span>Game Chat</span><span id="p2pStatusBadge" class="badge" style="padding:1px 6px; font-size:0.7rem;">Firebase</span></div>
@@ -553,12 +608,202 @@
     const isAppCreator = () => Boolean(loggedInUser && loggedInUser.toLowerCase() === APP_CREATOR_USER.toLowerCase());
     const getMyId = () => loggedInUser ? ("u_" + loggedInUser.toLowerCase()) : guestId;
 
+    let usersCache = {};
+    let latestLobbySnapshot = {};
+    let latestStudiesSnapshot = {};
+    let latestTourneysSnapshot = {};
+
     let activeTourneyId = null;
     let activeTourneyRef = null;
     let activeTourneyChatRef = null;
     let currentTourneyData = null;
     const isTourneyHost = () => Boolean(currentTourneyData && isLoggedIn() && currentTourneyData.hostId === getMyId());
 
+    // ==========================================
+    // LICHESS GLICKO-2 RATING ENGINE (REGISTERED ONLY)
+    // ==========================================
+    function getLichessPool(timeSec, incSec) {
+      const estDuration = (timeSec || 300) + 40 * (incSec || 0);
+      if (estDuration < 180) return "bullet";
+      if (estDuration < 480) return "blitz";
+      return "rapid";
+    }
+
+    function getDefaultGlicko() {
+      return { r: 1500, rd: 500, vol: 0.09, games: 0, lastAt: serverNow() };
+    }
+
+    function formatLichessRating(poolObj) {
+      const p = poolObj || getDefaultGlicko();
+      const r = Math.round(typeof p.r === "number" ? p.r : 1500);
+      const rd = Math.round(typeof p.rd === "number" ? p.rd : 500);
+      return r + (rd >= 110 ? "?" : "");
+    }
+
+    function getPlayerRatingBadgeHtml(userId, timeSec, incSec) {
+      if (!userId || !userId.startsWith("u_")) return "";
+      const key = userId.replace("u_", "").toLowerCase();
+      const pool = getLichessPool(timeSec, incSec);
+      const pObj = usersCache[key]?.ratings?.[pool] || getDefaultGlicko();
+      return '<span class="rating-tag">' + formatLichessRating(pObj) + '</span>';
+    }
+
+    function getPlayerRatingText(userId, timeSec, incSec) {
+      if (!userId || !userId.startsWith("u_")) return "";
+      const key = userId.replace("u_", "").toLowerCase();
+      const pool = getLichessPool(timeSec, incSec);
+      const pObj = usersCache[key]?.ratings?.[pool] || getDefaultGlicko();
+      return formatLichessRating(pObj);
+    }
+
+    function computeLichessGlicko2(player, opponent, score, nowTs) {
+      const SCALE = 173.7178;
+      const TAU = 0.75;
+      const EPSILON = 0.000001;
+
+      const r = typeof player.r === "number" ? player.r : 1500;
+      const rd = typeof player.rd === "number" ? player.rd : 500;
+      const sigma = typeof player.vol === "number" ? player.vol : 0.09;
+
+      const oppR = typeof opponent.r === "number" ? opponent.r : 1500;
+      const oppRd = typeof opponent.rd === "number" ? opponent.rd : 500;
+
+      const daysIdle = Math.max(0, (nowTs - (player.lastAt || nowTs)) / (1000 * 60 * 60 * 24));
+      const cDrift = Math.sqrt((500 * 500 - 50 * 50) / 365) / SCALE;
+      const driftedPhi = Math.min(500 / SCALE, Math.sqrt(Math.pow(rd / SCALE, 2) + cDrift * cDrift * daysIdle));
+
+      const mu = (r - 1500) / SCALE;
+      const muJ = (oppR - 1500) / SCALE;
+      const phiJ = oppRd / SCALE;
+
+      const gPhiJ = 1 / Math.sqrt(1 + (3 * phiJ * phiJ) / (Math.PI * Math.PI));
+      const E = 1 / (1 + Math.exp(-gPhiJ * (mu - muJ)));
+      const v = 1 / (gPhiJ * gPhiJ * E * (1 - E));
+      const delta = v * gPhiJ * (score - E);
+
+      const a = Math.log(sigma * sigma);
+      const f = (x) => {
+        const ex = Math.exp(x);
+        const num1 = ex * (delta * delta - driftedPhi * driftedPhi - v - ex);
+        const den1 = 2 * Math.pow(driftedPhi * driftedPhi + v + ex, 2);
+        return (num1 / den1) - ((x - a) / (TAU * TAU));
+      };
+
+      let A = a;
+      let B;
+      if (delta * delta > driftedPhi * driftedPhi + v) {
+        B = Math.log(delta * delta - driftedPhi * driftedPhi - v);
+      } else {
+        let k = 1;
+        while (f(a - k * TAU) < 0) k++;
+        B = a - k * TAU;
+      }
+
+      let fA = f(A);
+      let fB = f(B);
+      while (Math.abs(B - A) > EPSILON) {
+        const C = A + ((A - B) * fA) / (fB - fA);
+        const fC = f(C);
+        if (fC * fB <= 0) {
+          A = B;
+          fA = fB;
+        } else {
+          fA = fA / 2;
+        }
+        B = C;
+        fB = fC;
+      }
+
+      const newSigma = Math.exp(A / 2);
+      const phiStar = Math.sqrt(driftedPhi * driftedPhi + newSigma * newSigma);
+      const newPhi = 1 / Math.sqrt((1 / (phiStar * phiStar)) + (1 / v));
+      const newMu = mu + newPhi * newPhi * gPhiJ * (score - E);
+
+      const finalR = Math.max(400, Math.min(3500, Math.round((newMu * SCALE + 1500) * 10) / 10));
+      const finalRd = Math.max(45, Math.min(500, Math.round((newPhi * SCALE) * 10) / 10));
+
+      return {
+        r: finalR,
+        rd: finalRd,
+        vol: Math.round(newSigma * 100000) / 100000,
+        games: (player.games || 0) + 1,
+        lastAt: nowTs
+      };
+    }
+
+    db.ref("users").on("value", (snap) => {
+      usersCache = snap.val() || {};
+      if (typeof renderLobbyTable === "function") renderLobbyTable(latestLobbySnapshot);
+      if (activeTourneyId && currentTourneyData && typeof renderActiveTourneyRoom === "function") renderActiveTourneyRoom();
+      if (currentMode === "play" && currentGameData && typeof updateGameUI === "function") updateGameUI(currentGameData);
+    });
+
+    const profileModal = document.getElementById("profileModal");
+
+    async function loadUserProfileCard(username) {
+      const key = (username || "").trim().toLowerCase();
+      if (!key || key === "anonymous") return;
+      const snap = await db.ref("users/" + key).once("value");
+      if (!snap.exists()) {
+        alert('Registered player "' + username + '" not found.');
+        return;
+      }
+      const u = snap.val();
+      const ratings = u.ratings || {};
+      const bullet = ratings.bullet || getDefaultGlicko();
+      const blitz = ratings.blitz || getDefaultGlicko();
+      const rapid = ratings.rapid || getDefaultGlicko();
+
+      const w = u.wins || 0, d = u.draws || 0, l = u.losses || 0;
+      document.getElementById("profName").textContent = u.username || username;
+      document.getElementById("profRecord").textContent = w + "W / " + d + "D / " + l + "L";
+
+      document.getElementById("profBullet").textContent = formatLichessRating(bullet);
+      document.getElementById("profBulletRd").textContent = "RD " + Math.round(bullet.rd || 500) + " • " + (bullet.games || 0) + "g";
+
+      document.getElementById("profBlitz").textContent = formatLichessRating(blitz);
+      document.getElementById("profBlitzRd").textContent = "RD " + Math.round(blitz.rd || 500) + " • " + (blitz.games || 0) + "g";
+
+      document.getElementById("profRapid").textContent = formatLichessRating(rapid);
+      document.getElementById("profRapidRd").textContent = "RD " + Math.round(rapid.rd || 500) + " • " + (rapid.games || 0) + "g";
+    }
+
+    async function loadTopLeaderboard() {
+      const pool = document.getElementById("leaderboardPoolSelect").value || "blitz";
+      const all = Object.values(usersCache || {});
+      all.sort((a, b) => {
+        const rA = a.ratings?.[pool]?.r ?? 1500;
+        const rB = b.ratings?.[pool]?.r ?? 1500;
+        return rB - rA;
+      });
+      const box = document.getElementById("leaderboardList");
+      box.innerHTML = "";
+      all.slice(0, 15).forEach((u, idx) => {
+        const pObj = u.ratings?.[pool] || getDefaultGlicko();
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex; justify-content:space-between; padding:5px 8px; background:#262421; border-radius:4px; cursor:pointer;";
+        row.innerHTML = '<span><b>#' + (idx + 1) + '</b> ' + escapeHtml(u.username) + ' <span style="color:#8c8a86; font-size:0.78rem;">(' + (pObj.games || 0) + 'g)</span></span><b style="color:#b6f279; font-family:monospace;">' + formatLichessRating(pObj) + '</b>';
+        row.onclick = () => loadUserProfileCard(u.username);
+        box.appendChild(row);
+      });
+    }
+
+    document.getElementById("leaderboardPoolSelect").onchange = () => loadTopLeaderboard();
+    document.getElementById("openProfileModalBtn").onclick = async () => {
+      if (!isLoggedIn()) return;
+      profileModal.classList.remove("hidden");
+      await loadUserProfileCard(loggedInUser);
+      await loadTopLeaderboard();
+    };
+    document.getElementById("closeProfileModalBtn").onclick = () => profileModal.classList.add("hidden");
+    document.getElementById("profileSearchBtn").onclick = () => {
+      const q = document.getElementById("profileSearchInput").value.trim();
+      if (q) loadUserProfileCard(q);
+    };
+
+    // ==========================================
+    // MODERATION & CHAT PERMISSIONS
+    // ==========================================
     let globalChatBansMap = {};
     db.ref("globalChatBans").on("value", (snap) => {
       globalChatBansMap = snap.val() || {};
@@ -611,8 +856,7 @@
         return;
       }
 
-      const pHash = await ensurePassHash();
-      const adminProof = await hashSha1("ban:" + targetKey + ":" + pHash);
+      const adminProof = await ensurePassHash();
 
       if (mins === 0) {
         await db.ref("globalChatBans/" + targetKey).set({ until: 0, adminUser: loggedInUser, adminProof });
@@ -758,10 +1002,8 @@
       return pHash;
     }
 
-    async function getUserProof(resourceId) {
-      const pHash = await ensurePassHash();
-      if (!pHash) return "";
-      return await hashSha1(resourceId + ":" + pHash);
+    async function getUserProof() {
+      return await ensurePassHash();
     }
 
     function isCollaboratorOnStudy(studyObj) {
@@ -779,7 +1021,7 @@
 
     async function updateEditableStudy(studyId, patch) {
       if (!isLoggedIn() || !currentStudyData) return;
-      const proof = await getUserProof(studyId);
+      const proof = await getUserProof();
       const payload = Object.assign({}, patch);
       if (isStudyOwner()) {
         if (proof) payload.ownerProof = proof;
@@ -793,7 +1035,7 @@
     }
 
     async function deleteOwnedStudy(studyId) {
-      const proof = await getUserProof(studyId);
+      const proof = await getUserProof();
       if (proof) {
         await db.ref("studies/" + studyId).update({ ownerProof: proof, deleteProof: proof });
       }
@@ -824,6 +1066,7 @@
 
     const guestUserBadge = document.getElementById("guestUserBadge");
     const loggedUserBadge = document.getElementById("loggedUserBadge");
+    const openProfileModalBtn = document.getElementById("openProfileModalBtn");
     const openAuthModalBtn = document.getElementById("openAuthModalBtn");
     const logoutBtn = document.getElementById("logoutBtn");
     const authModal = document.getElementById("authModal");
@@ -840,8 +1083,6 @@
     const inboxMainCard = document.getElementById("inboxMainCard");
     const inboxUnreadBadge = document.getElementById("inboxUnreadBadge");
 
-    let latestStudiesSnapshot = {};
-    let latestTourneysSnapshot = {};
     let myInboxRef = null;
     let myBlocksRef = null;
     let peerBlockRef = null;
@@ -868,6 +1109,7 @@
         guestUserBadge.classList.add("hidden");
         loggedUserBadge.textContent = (isAppCreator() ? "Admin: " : "Account: ") + loggedInUser;
         loggedUserBadge.classList.remove("hidden");
+        openProfileModalBtn.classList.remove("hidden");
         openAuthModalBtn.classList.add("hidden");
         logoutBtn.classList.remove("hidden");
 
@@ -882,6 +1124,7 @@
       } else {
         guestUserBadge.classList.remove("hidden");
         loggedUserBadge.classList.add("hidden");
+        openProfileModalBtn.classList.add("hidden");
         openAuthModalBtn.classList.remove("hidden");
         logoutBtn.classList.add("hidden");
 
@@ -1070,6 +1313,7 @@
     let clockInterval = null;
     let timeoutReported = false;
     let tourneyResultReported = false;
+    let eloResultReported = false;
 
     let peerInstance = null;
     let peerConn = null;
@@ -1100,9 +1344,7 @@
       studyTabSection.classList.toggle("hidden", tabName !== "study");
       tourneyTabSection.classList.toggle("hidden", tabName !== "tourney");
       inboxTabSection.classList.toggle("hidden", tabName !== "inbox");
-      if (tabName === "inbox" && activePeerKey && isLoggedIn()) {
-        markThreadRead(activePeerKey);
-      }
+      if (tabName === "inbox" && activePeerKey && isLoggedIn()) markThreadRead(activePeerKey);
     }
 
     tabPlayBtn.onclick = () => switchMainTab("play");
@@ -1115,38 +1357,25 @@
       const myKey = loggedInUser.toLowerCase();
       if (myInboxRef) myInboxRef.off();
       myInboxRef = db.ref("inbox/" + myKey);
-      myInboxRef.on("value", (snap) => {
-        latestInboxData = snap.val() || {};
-        renderInboxUI();
-      });
+      myInboxRef.on("value", (snap) => { latestInboxData = snap.val() || {}; renderInboxUI(); });
 
       if (myBlocksRef) myBlocksRef.off();
       myBlocksRef = db.ref("inboxBlocks/" + myKey);
-      myBlocksRef.on("value", (snap) => {
-        myBlockedUsers = snap.val() || {};
-        renderInboxUI();
-      });
+      myBlocksRef.on("value", (snap) => { myBlockedUsers = snap.val() || {}; renderInboxUI(); });
     }
 
     function watchPeerBlockState(peerKey) {
-      if (peerBlockRef) {
-        peerBlockRef.off();
-        peerBlockRef = null;
-      }
+      if (peerBlockRef) { peerBlockRef.off(); peerBlockRef = null; }
       blockedByActivePeer = false;
       if (!loggedInUser || !peerKey) return;
       const myKey = loggedInUser.toLowerCase();
       peerBlockRef = db.ref("inboxBlocks/" + peerKey + "/" + myKey);
-      peerBlockRef.on("value", (snap) => {
-        blockedByActivePeer = snap.val() === true;
-        renderInboxUI();
-      });
+      peerBlockRef.on("value", (snap) => { blockedByActivePeer = snap.val() === true; renderInboxUI(); });
     }
 
     function markThreadRead(peerKey) {
       if (!loggedInUser || !peerKey) return;
-      const myKey = loggedInUser.toLowerCase();
-      db.ref("inbox/" + myKey + "/" + peerKey).update({ unread: false });
+      db.ref("inbox/" + loggedInUser.toLowerCase() + "/" + peerKey).update({ unread: false });
     }
 
     function refreshDmStudyDropdown() {
@@ -1183,9 +1412,7 @@
       const threads = Object.entries(latestInboxData || {}).sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
       let unreadCount = 0;
       threads.forEach(([key, t]) => {
-        if (t.unread && myBlockedUsers[key] !== true && (inboxTabSection.classList.contains("hidden") || key !== activePeerKey)) {
-          unreadCount++;
-        }
+        if (t.unread && myBlockedUsers[key] !== true && (inboxTabSection.classList.contains("hidden") || key !== activePeerKey)) unreadCount++;
       });
 
       inboxUnreadBadge.textContent = String(unreadCount);
@@ -1221,7 +1448,6 @@
       const iBlockedPeer = myBlockedUsers[activePeerKey] === true;
       activeTitleEl.textContent = "Chat with " + (activePeerName || activePeerKey);
       inviteControlsEl.classList.remove("hidden");
-
       toggleBlockBtn.textContent = iBlockedPeer ? "Unblock" : "Block";
       toggleBlockBtn.className = iBlockedPeer ? "secondary" : "danger";
 
@@ -1241,9 +1467,7 @@
       }
 
       const threadObj = latestInboxData[activePeerKey] || {};
-      if (threadObj.unread && !inboxTabSection.classList.contains("hidden")) {
-        markThreadRead(activePeerKey);
-      }
+      if (threadObj.unread && !inboxTabSection.classList.contains("hidden")) markThreadRead(activePeerKey);
 
       const msgEntries = Object.values(threadObj.messages || {});
       messagesListEl.innerHTML = "";
@@ -1293,7 +1517,6 @@
           card.appendChild(btn);
           bubble.appendChild(card);
         }
-
         messagesListEl.appendChild(bubble);
       });
       messagesListEl.scrollTop = messagesListEl.scrollHeight;
@@ -1309,21 +1532,16 @@
 
     async function setPeerBlocked(blocked) {
       if (!isLoggedIn() || !activePeerKey) return;
-      const myKey = loggedInUser.toLowerCase();
-      const ref = db.ref("inboxBlocks/" + myKey + "/" + activePeerKey);
+      const ref = db.ref("inboxBlocks/" + loggedInUser.toLowerCase() + "/" + activePeerKey);
       if (blocked) await ref.set(true);
       else await ref.remove();
     }
 
     document.getElementById("toggleBlockUserBtn").onclick = async () => {
       if (!activePeerKey) return;
-      const currentlyBlocked = myBlockedUsers[activePeerKey] === true;
-      await setPeerBlocked(!currentlyBlocked);
+      await setPeerBlocked(!(myBlockedUsers[activePeerKey] === true));
     };
-
-    document.getElementById("bannerUnblockBtn").onclick = async () => {
-      await setPeerBlocked(false);
-    };
+    document.getElementById("bannerUnblockBtn").onclick = async () => await setPeerBlocked(false);
 
     document.getElementById("startDmBtn").onclick = async () => {
       if (!isLoggedIn()) return;
@@ -1331,7 +1549,6 @@
       const statusEl = document.getElementById("dmUserLookupStatus");
       const rawTarget = inputEl.value.trim();
       statusEl.classList.add("hidden");
-
       if (!rawTarget) return;
       const targetKey = rawTarget.toLowerCase();
       if (targetKey === loggedInUser.toLowerCase()) {
@@ -1339,14 +1556,12 @@
         statusEl.classList.remove("hidden");
         return;
       }
-
       const snap = await db.ref("users/" + targetKey).once("value");
       if (!snap.exists()) {
         statusEl.textContent = 'User "' + rawTarget + '" does not exist.';
         statusEl.classList.remove("hidden");
         return;
       }
-
       const officialName = snap.val().username || rawTarget;
       inputEl.value = "";
       selectInboxThread(targetKey, officialName);
@@ -1359,26 +1574,12 @@
         return;
       }
       const myKey = loggedInUser.toLowerCase();
-      const msgObj = Object.assign({
-        fromUser: loggedInUser,
-        ts: firebase.database.ServerValue.TIMESTAMP
-      }, payload);
-
+      const msgObj = Object.assign({ fromUser: loggedInUser, ts: firebase.database.ServerValue.TIMESTAMP }, payload);
       const myThreadRef = db.ref("inbox/" + myKey + "/" + activePeerKey);
       const peerThreadRef = db.ref("inbox/" + activePeerKey + "/" + myKey);
-
-      await myThreadRef.update({
-        peerName: activePeerName || activePeerKey,
-        updatedAt: firebase.database.ServerValue.TIMESTAMP,
-        unread: false
-      });
+      await myThreadRef.update({ peerName: activePeerName || activePeerKey, updatedAt: firebase.database.ServerValue.TIMESTAMP, unread: false });
       await myThreadRef.child("messages").push(msgObj);
-
-      await peerThreadRef.update({
-        peerName: loggedInUser,
-        updatedAt: firebase.database.ServerValue.TIMESTAMP,
-        unread: true
-      });
+      await peerThreadRef.update({ peerName: loggedInUser, updatedAt: firebase.database.ServerValue.TIMESTAMP, unread: true });
       await peerThreadRef.child("messages").push(msgObj);
     }
 
@@ -1399,33 +1600,16 @@
       const inc = parseInt(parts[1], 10) || 0;
       const hostColor = Math.random() < 0.5 ? "w" : "b";
       const uid = getMyId();
-
       const newGameRef = db.ref("games").push();
       const gameId = newGameRef.key;
-
       await newGameRef.set({
-        status: "waiting",
-        fen: new Chess().fen(),
-        timeControl: time,
-        inc: inc,
-        wTime: time,
-        bTime: time,
-        lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
-        lastMove: null,
+        status: "waiting", fen: new Chess().fen(), timeControl: time, inc: inc, wTime: time, bTime: time,
+        lastMoveAt: firebase.database.ServerValue.TIMESTAMP, lastMove: null,
         white: hostColor === "w" ? { id: uid, name: getNick() } : null,
         black: hostColor === "b" ? { id: uid, name: getNick() } : null,
-        winner: null,
-        reason: null
+        winner: null, reason: null
       });
-
-      await sendDirectPayload({
-        type: "game_invite",
-        text: "Sent you a direct game challenge!",
-        gameId,
-        time,
-        inc
-      });
-
+      await sendDirectPayload({ type: "game_invite", text: "Sent you a direct game challenge!", gameId, time, inc });
       enterGame(gameId, hostColor);
     };
 
@@ -1433,34 +1617,16 @@
       const gameRef = db.ref("games/" + gameId);
       const snap = await gameRef.once("value");
       const g = snap.val();
-      if (!g) {
-        alert("That game challenge has expired.");
-        return;
-      }
+      if (!g) { alert("That game challenge has expired."); return; }
       const uid = getMyId();
-      if (g.white?.id === uid) {
-        enterGame(gameId, "w");
-        return;
-      }
-      if (g.black?.id === uid) {
-        enterGame(gameId, "b");
-        return;
-      }
-      if (g.status !== "waiting" || isChallenger) {
-        alert("This game is already in progress or finished.");
-        return;
-      }
-
+      if (g.white?.id === uid) { enterGame(gameId, "w"); return; }
+      if (g.black?.id === uid) { enterGame(gameId, "b"); return; }
+      if (g.status !== "waiting" || isChallenger) { alert("This game is already in progress or finished."); return; }
       let assignedColor = "b";
       await gameRef.transaction((game) => {
         if (!game || game.status !== "waiting") return game;
-        if (!game.white) {
-          game.white = { id: uid, name: getNick() };
-          assignedColor = "w";
-        } else {
-          game.black = { id: uid, name: getNick() };
-          assignedColor = "b";
-        }
+        if (!game.white) { game.white = { id: uid, name: getNick() }; assignedColor = "w"; }
+        else { game.black = { id: uid, name: getNick() }; assignedColor = "b"; }
         game.status = "playing";
         game.lastMoveAt = firebase.database.ServerValue.TIMESTAMP;
         return game;
@@ -1473,24 +1639,13 @@
       if (myBlockedUsers[activePeerKey] === true || blockedByActivePeer) return;
       const sel = document.getElementById("dmStudySelect");
       const studyId = sel.value;
-      if (!studyId) {
-        alert("Create a study first so you can share it!");
-        return;
-      }
+      if (!studyId) { alert("Create a study first so you can share it!"); return; }
       const studyTitle = sel.options[sel.selectedIndex]?.textContent || "Live Study";
-      await sendDirectPayload({
-        type: "study_invite",
-        text: "Shared a study with you:",
-        studyId,
-        studyTitle
-      });
+      await sendDirectPayload({ type: "study_invite", text: "Shared a study with you:", studyId, studyTitle });
     };
 
     refreshAuthUI();
-
-    timeControlSelect.onchange = () => {
-      customTimeWrap.classList.toggle("hidden", timeControlSelect.value !== "custom");
-    };
+    timeControlSelect.onchange = () => { customTimeWrap.classList.toggle("hidden", timeControlSelect.value !== "custom"); };
 
     const PIECE_SVGS = {
       wp: '<svg class="piece-svg" viewBox="0 0 45 45"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linecap="round"/></svg>',
@@ -1507,16 +1662,13 @@
       bk: '<svg class="piece-svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 22.5,11.63 L 22.5,6" stroke-linejoin="miter"/><path d="M 22.5,25 C 22.5,25 27,17.5 25.5,14.5 C 25.5,14.5 24.5,12 22.5,12 C 20.5,12 19.5,14.5 19.5,14.5 C 18,17.5 22.5,25 22.5,25" fill="#000000" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M 11.5,37 C 17,40.5 27,40.5 32.5,37 L 32.5,30 C 32.5,30 41.5,25.5 38.5,19.5 C 34.5,13 25,16 22.5,23.5 L 22.5,27 L 22.5,23.5 C 19,16 9.5,13 6.5,19.5 C 3.5,25.5 11.5,29.5 11.5,29.5 L 11.5,37 z" fill="#000000"/><path d="M 20,8 L 25,8" stroke-linejoin="miter"/><path d="M 32,29.5 C 32,29.5 40.5,25.5 38.03,19.85 C 34.15,14 25,18 22.5,24.5 L 22.51,26.6 L 22.5,24.5 C 20,18 9.906,14 6.997,19.85 C 4.5,25.5 11.85,28.85 11.85,28.85" stroke="#ffffff"/><path d="M 11.5,30 C 17,27 27,27 32.5,30 M 11.5,33.5 C 17,30.5 27,30.5 32.5,33.5 M 11.5,37 C 17,34 27,34 32.5,37" stroke="#ffffff"/></g></svg>'
     };
 
-    db.ref("lobby").on("value", (snapshot) => {
-      const data = snapshot.val() || {};
-      const entries = Object.entries(data);
+    function renderLobbyTable(data) {
+      const entries = Object.entries(data || {});
       lobbyTableBody.innerHTML = "";
-
       if (entries.length === 0) {
         lobbyTableBody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding: 24px;">No open challenges right now. Click <b>+ Create Game in Lobby</b> above!</td></tr>';
         return;
       }
-
       entries.forEach(([gameId, item]) => {
         const tr = document.createElement("tr");
         tr.className = "lobby-row";
@@ -1525,9 +1677,10 @@
         const timeStr = mins > 0 ? (mins + "+" + (item.inc || 0)) : ("0:" + String(secs).padStart(2, "0") + "+" + (item.inc || 0));
         const sideLabel = item.hostColor === "w" ? "White" : item.hostColor === "b" ? "Black" : "Random";
         const isMine = item.hostId === getMyId();
+        const rBadge = getPlayerRatingBadgeHtml(item.hostId, item.time, item.inc);
 
         tr.innerHTML =
-          '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(item.hostName) + '</td>' +
+          '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(item.hostName) + rBadge + '</td>' +
           '<td><span class="badge">' + sideLabel + '</span></td>' +
           '<td>' + timeStr + '</td>' +
           '<td>' + (isMine
@@ -1536,22 +1689,23 @@
           ) + '</td>';
         lobbyTableBody.appendChild(tr);
       });
-
       document.querySelectorAll(".join-btn").forEach(btn => btn.onclick = () => joinLobbyGame(btn.dataset.id));
       document.querySelectorAll(".cancel-btn").forEach(btn => btn.onclick = () => cancelMyLobbyGame(btn.dataset.id));
+    }
+
+    db.ref("lobby").on("value", (snapshot) => {
+      latestLobbySnapshot = snapshot.val() || {};
+      renderLobbyTable(latestLobbySnapshot);
     });
 
     function renderStudiesTable(data) {
       const myUid = getMyId();
       const entries = Object.entries(data || {}).filter(([, item]) => canAccessPrivateStudy(item));
-
       studyTableBody.innerHTML = "";
-
       if (entries.length === 0) {
         studyTableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 24px;">No visible studies yet.</td></tr>';
         return;
       }
-
       entries.forEach(([studyId, item]) => {
         const tr = document.createElement("tr");
         tr.className = "lobby-row";
@@ -1574,7 +1728,6 @@
           '</td>';
         studyTableBody.appendChild(tr);
       });
-
       document.querySelectorAll(".open-study-btn").forEach(btn => btn.onclick = () => enterStudy(btn.dataset.id));
       document.querySelectorAll(".del-study-btn").forEach(btn => btn.onclick = () => deleteOwnedStudy(btn.dataset.id));
     }
@@ -1588,12 +1741,10 @@
     function renderTourneysTable(data) {
       const entries = Object.entries(data || {}).sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
       tourneyTableBody.innerHTML = "";
-
       if (entries.length === 0) {
         tourneyTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 24px;">No active tournaments yet. Create one above!</td></tr>';
         return;
       }
-
       const now = serverNow();
       entries.forEach(([tId, item]) => {
         const tr = document.createElement("tr");
@@ -1615,7 +1766,6 @@
           '</td>';
         tourneyTableBody.appendChild(tr);
       });
-
       document.querySelectorAll(".open-tourney-btn").forEach(btn => btn.onclick = () => enterTournamentRoom(btn.dataset.id));
       document.querySelectorAll(".del-tourney-btn").forEach(btn => btn.onclick = () => deleteTournament(btn.dataset.id));
     }
@@ -1634,10 +1784,7 @@
     }
 
     document.getElementById("createTourneyBtn").onclick = async () => {
-      if (!isLoggedIn()) {
-        openAuthModal("Log in or register a free account to create an arena tournament.");
-        return;
-      }
+      if (!isLoggedIn()) { openAuthModal("Log in or register a free account to create an arena tournament."); return; }
       const titleInput = document.getElementById("tourneyTitleInput");
       const title = (titleInput.value.trim() || (getNick() + "'s Arena")).substring(0, 36);
       const parts = document.getElementById("tourneyTimeSelect").value.split("|");
@@ -1648,25 +1795,16 @@
 
       const ref = db.ref("tournaments").push();
       const tId = ref.key;
-      const hostProof = await getUserProof(tId);
+      const hostProof = await getUserProof();
       const uid = getMyId();
 
       await ref.set({
-        title,
-        hostId: uid,
-        hostName: getNick(),
-        hostProof,
-        time,
-        inc,
-        durationMins,
+        title, hostId: uid, hostName: getNick(), hostProof, time, inc, durationMins,
         createdAt: firebase.database.ServerValue.TIMESTAMP,
         endsAt: serverNow() + durationMins * 60 * 1000,
         waitingPlayer: null,
-        players: {
-          [uid]: { name: getNick(), score: 0, wins: 0, draws: 0, losses: 0, streak: 0, status: "idle" }
-        }
+        players: { [uid]: { name: getNick(), score: 0, wins: 0, draws: 0, losses: 0, streak: 0, status: "idle" } }
       });
-
       enterTournamentRoom(tId);
     };
 
@@ -1679,10 +1817,7 @@
       activeTourneyRef = db.ref("tournaments/" + tId);
       activeTourneyRef.on("value", (snap) => {
         const t = snap.val();
-        if (!t) {
-          leaveTournamentRoom();
-          return;
-        }
+        if (!t) { leaveTournamentRoom(); return; }
         currentTourneyData = t;
         refreshAllChatPermissionsUI();
         renderActiveTourneyRoom();
@@ -1693,19 +1828,14 @@
           const gId = me.activeGameId;
           db.ref("games/" + gId).once("value").then((gSnap) => {
             const g = gSnap.val();
-            if (g && g.status === "playing") {
-              const mySide = g.white?.id === uid ? "w" : "b";
-              enterGame(gId, mySide);
-            }
+            if (g && g.status === "playing") enterGame(gId, g.white?.id === uid ? "w" : "b");
           });
         }
       });
 
       if (activeTourneyChatRef) activeTourneyChatRef.off();
       activeTourneyChatRef = db.ref("tournamentChats/" + tId);
-      activeTourneyChatRef.on("value", (snap) => {
-        renderTourneyChatMessages(snap.val());
-      });
+      activeTourneyChatRef.on("value", (snap) => renderTourneyChatMessages(snap.val()));
 
       if (tourneyTickInterval) clearInterval(tourneyTickInterval);
       tourneyTickInterval = setInterval(updateTourneyCountdown, 500);
@@ -1722,9 +1852,7 @@
     }
 
     document.getElementById("leaveTourneyRoomBtn").onclick = () => leaveTournamentRoom();
-    document.getElementById("deleteTourneyBtn").onclick = () => {
-      if (activeTourneyId) deleteTournament(activeTourneyId);
-    };
+    document.getElementById("deleteTourneyBtn").onclick = () => { if (activeTourneyId) deleteTournament(activeTourneyId); };
 
     function updateTourneyCountdown() {
       if (!currentTourneyData) return;
@@ -1769,179 +1897,233 @@
         actionBtn.classList.add("hidden");
         withdrawBtn.classList.remove("hidden");
         statusBanner.textContent = "Searching for an opponent in the pairing queue...";
-} else {
-actionBtn.classList.remove("hidden");
-actionBtn.textContent = me ? "Find Next Match" : "Join & Play";
-withdrawBtn.classList.add("hidden");
-statusBanner.textContent = me
-? "Paused. Click Find Next Match whenever you're ready for your next opponent!"
-: "Click Join & Play to enter the arena and get paired automatically!";
-}
-const standingsBody = document.getElementById("tourneyStandingsBody");
-const sortedPlayers = Object.entries(t.players || {}).sort((a, b) => {
-if ((b[1].score || 0) !== (a[1].score || 0)) return (b[1].score || 0) - (a[1].score || 0);
-return (b[1].wins || 0) - (a[1].wins || 0);
-});
-standingsBody.innerHTML = "";
-if (sortedPlayers.length === 0) {
-standingsBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px;">No players joined yet.</td></tr>';
-} else {
-sortedPlayers.forEach(([pId, p], idx) => {
-const tr = document.createElement("tr");
-const isWaiting = t.waitingPlayer && t.waitingPlayer.id === pId;
-const statusLabel = isEnded
-? (idx === 0 ? '<span class="badge gold">🏆 Champion</span>' : "Done")
-: (p.status === "playing" ? '<span class="badge public">Playing</span>' : (isWaiting ? '<span class="badge collab">Pairing...</span>' : "Ready"));
-const streakBadge = (p.streak || 0) >= 2 ? '<span class="streak-fire">🔥' + p.streak + '</span>' : '';
-  tr.innerHTML =
-    '<td><b>' + (idx + 1) + '</b></td>' +
-    '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(p.name) + streakBadge + '</td>' +
-    '<td><b style="color:#b6f279;">' + (p.score || 0) + '</b></td>' +
-    '<td>' + (p.wins || 0) + ' / ' + (p.draws || 0) + ' / ' + (p.losses || 0) + '</td>' +
-    '<td>' + statusLabel + '</td>';
-  standingsBody.appendChild(tr);
-});
-}
-updateTourneyCountdown();
-}
-document.getElementById("tourneyActionBtn").onclick = async () => {
-if (!activeTourneyId || !currentTourneyData) return;
-if (!isLoggedIn()) {
-openAuthModal("Log in or register a free account to compete in arena tournaments.");
-return;
-}
-if (serverNow() >= (currentTourneyData.endsAt || 0)) return;
-const uid = getMyId();
-const me = currentTourneyData.players?.[uid];
-if (me && me.status === "playing" && me.activeGameId) {
-const gSnap = await db.ref("games/" + me.activeGameId).once("value");
-const g = gSnap.val();
-if (g && g.status === "playing") {
-enterGame(me.activeGameId, g.white?.id === uid ? "w" : "b");
-return;
-}
-}
-const myName = getNick();
-const tRef = db.ref("tournaments/" + activeTourneyId);
-let pairedOpponent = null;
-await tRef.transaction((t) => {
-if (!t || serverNow() >= (t.endsAt || 0)) return t;
-if (!t.players) t.players = {};
-if (!t.players[uid]) {
-t.players[uid] = { name: myName, score: 0, wins: 0, draws: 0, losses: 0, streak: 0, status: "idle" };
-}
-t.players[uid].status = "idle";
-t.players[uid].activeGameId = null;
-if (!t.waitingPlayer || t.waitingPlayer.id === uid) {
-  t.waitingPlayer = { id: uid, name: myName };
-  pairedOpponent = null;
-} else {
-  pairedOpponent = t.waitingPlayer;
-  t.waitingPlayer = null;
-  t.players[uid].status = "playing";
-  if (t.players[pairedOpponent.id]) {
-    t.players[pairedOpponent.id].status = "playing";
-  }
-}
-return t;
-});
-if (pairedOpponent) {
-const mySide = Math.random() < 0.5 ? "w" : "b";
-const time = currentTourneyData.time || 180;
-const inc = currentTourneyData.inc || 0;
-const newGameRef = db.ref("games").push();
-const gameId = newGameRef.key;
-await newGameRef.set({
-  status: "playing",
-  tournamentId: activeTourneyId,
-  fen: new Chess().fen(),
-  timeControl: time,
-  inc: inc,
-  wTime: time,
-  bTime: time,
-  lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
-  lastMove: null,
-  white: mySide === "w" ? { id: uid, name: myName } : { id: pairedOpponent.id, name: pairedOpponent.name },
-  black: mySide === "b" ? { id: uid, name: myName } : { id: pairedOpponent.id, name: pairedOpponent.name },
-  winner: null,
-  reason: null
-});
+      } else {
+        actionBtn.classList.remove("hidden");
+        actionBtn.textContent = me ? "Find Next Match" : "Join & Play";
+        withdrawBtn.classList.add("hidden");
+        statusBanner.textContent = me
+          ? "Paused. Click Find Next Match whenever you're ready for your next opponent!"
+          : "Click Join & Play to enter the arena and get paired automatically!";
+      }
 
-await db.ref("tournaments/" + activeTourneyId + "/players/" + uid).update({ status: "playing", activeGameId: gameId });
-await db.ref("tournaments/" + activeTourneyId + "/players/" + pairedOpponent.id).update({ status: "playing", activeGameId: gameId });
-enterGame(gameId, mySide);
-}
-};
-document.getElementById("tourneyWithdrawBtn").onclick = async () => {
-if (!activeTourneyId || !isLoggedIn()) return;
-const uid = getMyId();
-await db.ref("tournaments/" + activeTourneyId + "/waitingPlayer").transaction((cur) => {
-return cur && cur.id === uid ? null : cur;
-});
-};
-function renderTourneyChatMessages(msgs) {
-const box = document.getElementById("tourneyChatMessages");
-const uid = getMyId();
-box.innerHTML = '<div class="chat-msg system">Good luck to all players!</div>';
-if (msgs) {
-Object.values(msgs).forEach((m) => {
-const div = document.createElement("div");
-div.className = "chat-msg" + (m.senderId === uid ? " me" : "");
-const isHost = currentTourneyData && m.senderId === currentTourneyData.hostId;
-const roleTag = isHost ? ' <span class="badge gold" style="padding:1px 5px; font-size:0.68rem;">Host</span>' : '';
-div.innerHTML = '<span class="sender">' + escapeHtml(m.senderName) + roleTag + ':</span><span>' + escapeHtml(m.text) + '</span>';
-appendModButtons(div, m.senderName, true);
-box.appendChild(div);
-});
-}
-box.scrollTop = box.scrollHeight;
-}
-document.getElementById("tourneyChatForm").onsubmit = async (e) => {
-e.preventDefault();
-if (!isLoggedIn() || !activeTourneyId) return;
-if (getMyGlobalBanUntil() > 0 || getMyTourneyTimeoutUntil() > 0) return;
-const input = document.getElementById("tourneyChatInput");
-const text = input.value.trim();
-if (!text) return;
-input.value = "";
-await db.ref("tournamentChats/" + activeTourneyId).push({
-senderId: getMyId(),
-senderName: getNick(),
-text: text.substring(0, 200),
-ts: firebase.database.ServerValue.TIMESTAMP
-});
-};
-async function recordTournamentGameOutcome(gameObj) {
-if (!gameObj || !gameObj.tournamentId || gameObj.status !== "finished" || tourneyResultReported) return;
-const uid = getMyId();
-const mySide = gameObj.white?.id === uid ? "w" : (gameObj.black?.id === uid ? "b" : null);
-if (!mySide) return;
-tourneyResultReported = true;
-const tId = gameObj.tournamentId;
-const playerRef = db.ref("tournaments/" + tId + "/players/" + uid);
-await playerRef.transaction((p) => {
-if (!p) return p;
-if (p.lastScoredGameId === activeGameId) return p;
-p.lastScoredGameId = activeGameId;
-p.status = "idle";
-p.activeGameId = null;
-if (gameObj.winner === "draw") {
-  p.draws = (p.draws || 0) + 1;
-  p.score = (p.score || 0) + 1;
-  p.streak = 0;
-} else if (gameObj.winner === mySide) {
-  p.wins = (p.wins || 0) + 1;
-  const prevStreak = p.streak || 0;
-  const pts = prevStreak >= 2 ? 3 : 2;
-  p.score = (p.score || 0) + pts;
-  p.streak = prevStreak + 1;
-} else {
-  p.losses = (p.losses || 0) + 1;
-  p.streak = 0;
-}
-return p;
-});
-}
+      const standingsBody = document.getElementById("tourneyStandingsBody");
+            const sortedPlayers = Object.entries(t.players || {}).sort((a, b) => {
+        if ((b[1].score || 0) !== (a[1].score || 0)) return (b[1].score || 0) - (a[1].score || 0);
+        return (b[1].wins || 0) - (a[1].wins || 0);
+      });
+
+      standingsBody.innerHTML = "";
+      if (sortedPlayers.length === 0) {
+        standingsBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px;">No players joined yet.</td></tr>';
+      } else {
+        sortedPlayers.forEach(([pId, p], idx) => {
+          const tr = document.createElement("tr");
+          const isWaiting = t.waitingPlayer && t.waitingPlayer.id === pId;
+          const statusLabel = isEnded
+            ? (idx === 0 ? '<span class="badge gold">&#127942; Champion</span>' : "Done")
+            : (p.status === "playing" ? '<span class="badge public">Playing</span>' : (isWaiting ? '<span class="badge collab">Pairing...</span>' : "Ready"));
+          const streakBadge = (p.streak || 0) >= 2 ? '<span class="streak-fire">&#128293;' + p.streak + '</span>' : '';
+          const ratingBadge = getPlayerRatingBadgeHtml(pId, t.time, t.inc);
+
+          tr.innerHTML =
+            '<td><b>' + (idx + 1) + '</b></td>' +
+            '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(p.name) + ratingBadge + streakBadge + '</td>' +
+            '<td><b style="color:#b6f279;">' + (p.score || 0) + '</b></td>' +
+            '<td>' + (p.wins || 0) + ' / ' + (p.draws || 0) + ' / ' + (p.losses || 0) + '</td>' +
+            '<td>' + statusLabel + '</td>';
+          standingsBody.appendChild(tr);
+        });
+      }
+      updateTourneyCountdown();
+    }
+
+    document.getElementById("tourneyActionBtn").onclick = async () => {
+      if (!activeTourneyId || !currentTourneyData) return;
+      if (!isLoggedIn()) {
+        openAuthModal("Log in or register a free account to compete in arena tournaments.");
+        return;
+      }
+      if (serverNow() >= (currentTourneyData.endsAt || 0)) return;
+
+      const uid = getMyId();
+      const me = currentTourneyData.players?.[uid];
+      if (me && me.status === "playing" && me.activeGameId) {
+        const gSnap = await db.ref("games/" + me.activeGameId).once("value");
+        const g = gSnap.val();
+        if (g && g.status === "playing") {
+          enterGame(me.activeGameId, g.white?.id === uid ? "w" : "b");
+          return;
+        }
+      }
+
+      const myName = getNick();
+      const tRef = db.ref("tournaments/" + activeTourneyId);
+      let pairedOpponent = null;
+
+      await tRef.transaction((t) => {
+        if (!t || serverNow() >= (t.endsAt || 0)) return t;
+        if (!t.players) t.players = {};
+        if (!t.players[uid]) {
+          t.players[uid] = { name: myName, score: 0, wins: 0, draws: 0, losses: 0, streak: 0, status: "idle" };
+        }
+        t.players[uid].status = "idle";
+        t.players[uid].activeGameId = null;
+
+        if (!t.waitingPlayer || t.waitingPlayer.id === uid) {
+          t.waitingPlayer = { id: uid, name: myName };
+          pairedOpponent = null;
+        } else {
+          pairedOpponent = t.waitingPlayer;
+          t.waitingPlayer = null;
+          t.players[uid].status = "playing";
+          if (t.players[pairedOpponent.id]) {
+            t.players[pairedOpponent.id].status = "playing";
+          }
+        }
+        return t;
+      });
+
+      if (pairedOpponent) {
+        const mySide = Math.random() < 0.5 ? "w" : "b";
+        const time = currentTourneyData.time || 180;
+        const inc = currentTourneyData.inc || 0;
+        const newGameRef = db.ref("games").push();
+        const gameId = newGameRef.key;
+
+        await newGameRef.set({
+          status: "playing",
+          tournamentId: activeTourneyId,
+          fen: new Chess().fen(),
+          timeControl: time,
+          inc: inc,
+          wTime: time,
+          bTime: time,
+          lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
+          lastMove: null,
+          white: mySide === "w" ? { id: uid, name: myName } : { id: pairedOpponent.id, name: pairedOpponent.name },
+          black: mySide === "b" ? { id: uid, name: myName } : { id: pairedOpponent.id, name: pairedOpponent.name },
+          winner: null,
+          reason: null
+        });
+
+        await db.ref("tournaments/" + activeTourneyId + "/players/" + uid).update({ status: "playing", activeGameId: gameId });
+        await db.ref("tournaments/" + activeTourneyId + "/players/" + pairedOpponent.id).update({ status: "playing", activeGameId: gameId });
+        enterGame(gameId, mySide);
+      }
+    };
+
+    document.getElementById("tourneyWithdrawBtn").onclick = async () => {
+      if (!activeTourneyId || !isLoggedIn()) return;
+      const uid = getMyId();
+      await db.ref("tournaments/" + activeTourneyId + "/waitingPlayer").transaction((cur) => {
+        return cur && cur.id === uid ? null : cur;
+      });
+    };
+
+    function renderTourneyChatMessages(msgs) {
+      const box = document.getElementById("tourneyChatMessages");
+      const uid = getMyId();
+      box.innerHTML = '<div class="chat-msg system">Good luck to all players!</div>';
+      if (msgs) {
+        Object.values(msgs).forEach((m) => {
+          const div = document.createElement("div");
+          div.className = "chat-msg" + (m.senderId === uid ? " me" : "");
+          const isHost = currentTourneyData && m.senderId === currentTourneyData.hostId;
+          const roleTag = isHost ? ' <span class="badge gold" style="padding:1px 5px; font-size:0.68rem;">Host</span>' : '';
+          div.innerHTML = '<span class="sender">' + escapeHtml(m.senderName) + roleTag + ':</span><span>' + escapeHtml(m.text) + '</span>';
+          appendModButtons(div, m.senderName, true);
+          box.appendChild(div);
+        });
+      }
+      box.scrollTop = box.scrollHeight;
+    }
+
+    document.getElementById("tourneyChatForm").onsubmit = async (e) => {
+      e.preventDefault();
+      if (!isLoggedIn() || !activeTourneyId) return;
+      if (getMyGlobalBanUntil() > 0 || getMyTourneyTimeoutUntil() > 0) return;
+      const input = document.getElementById("tourneyChatInput");
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      await db.ref("tournamentChats/" + activeTourneyId).push({
+        senderId: getMyId(),
+        senderName: getNick(),
+        text: text.substring(0, 200),
+        ts: firebase.database.ServerValue.TIMESTAMP
+      });
+    };
+
+    async function recordTournamentGameOutcome(gameObj) {
+      if (!gameObj || !gameObj.tournamentId || gameObj.status !== "finished" || tourneyResultReported) return;
+      const uid = getMyId();
+      const mySide = gameObj.white?.id === uid ? "w" : (gameObj.black?.id === uid ? "b" : null);
+      if (!mySide) return;
+
+      tourneyResultReported = true;
+      const tId = gameObj.tournamentId;
+      const playerRef = db.ref("tournaments/" + tId + "/players/" + uid);
+
+      await playerRef.transaction((p) => {
+        if (!p) return p;
+        if (p.lastScoredGameId === activeGameId) return p;
+        p.lastScoredGameId = activeGameId;
+        p.status = "idle";
+        p.activeGameId = null;
+
+        if (gameObj.winner === "draw") {
+          p.draws = (p.draws || 0) + 1;
+          p.score = (p.score || 0) + 1;
+          p.streak = 0;
+        } else if (gameObj.winner === mySide) {
+          p.wins = (p.wins || 0) + 1;
+          const prevStreak = p.streak || 0;
+          const pts = prevStreak >= 2 ? 3 : 2;
+          p.score = (p.score || 0) + pts;
+          p.streak = prevStreak + 1;
+        } else {
+          p.losses = (p.losses || 0) + 1;
+          p.streak = 0;
+        }
+        return p;
+      });
+    }
+
+    async function recordGlicko2Outcome(g) {
+      if (!isLoggedIn() || !loggedInUser || !g || g.status !== "finished" || eloResultReported) return;
+      const wId = g.white?.id || "";
+      const bId = g.black?.id || "";
+      if (!wId.startsWith("u_") || !bId.startsWith("u_")) return;
+
+      const uid = getMyId();
+      const mySide = wId === uid ? "w" : (bId === uid ? "b" : null);
+      if (!mySide) return;
+
+      eloResultReported = true;
+      const pool = getLichessPool(g.timeControl, g.inc);
+      const myKey = loggedInUser.toLowerCase();
+      const oppKey = (mySide === "w" ? bId : wId).replace("u_", "");
+
+      const oppSnap = await db.ref("users/" + oppKey + "/ratings/" + pool).once("value");
+      const oppPoolObj = oppSnap.val() || getDefaultGlicko();
+      const score = g.winner === "draw" ? 0.5 : (g.winner === mySide ? 1 : 0);
+      const nowTs = serverNow();
+
+      await db.ref("users/" + myKey).transaction((u) => {
+        if (!u) return u;
+        if (u.lastRatedGameId === activeGameId) return u;
+        u.lastRatedGameId = activeGameId;
+        if (!u.ratings) u.ratings = {};
+        const myPoolObj = u.ratings[pool] || getDefaultGlicko();
+        u.ratings[pool] = computeLichessGlicko2(myPoolObj, oppPoolObj, score, nowTs);
+
+        if (score === 1) u.wins = (u.wins || 0) + 1;
+        else if (score === 0.5) u.draws = (u.draws || 0) + 1;
+        else u.losses = (u.losses || 0) + 1;
+        return u;
+      });
+    }
+
     function cleanupPeerSession() {
       if (p2pFallbackTimer) {
         clearTimeout(p2pFallbackTimer);
@@ -2103,7 +2285,6 @@ return p;
         setupP2PConnection(outConn);
       }
     }
-
     document.getElementById("createGameBtn").onclick = async () => {
       try {
         let time = 300;
@@ -2200,6 +2381,7 @@ return p;
       premove = null;
       timeoutReported = false;
       tourneyResultReported = false;
+      eloResultReported = false;
       closePromotionModal();
       chatMessagesEl.innerHTML = '<div class="chat-msg system">Say hi to your opponent!</div>';
       lobbyView.classList.add("hidden");
@@ -2226,6 +2408,7 @@ return p;
           if (g.tournamentId) {
             recordTournamentGameOutcome(g);
           }
+          recordGlicko2Outcome(g);
         }
         if (g.status === "playing" && chess.turn() === myColor && premove) {
           const pm = premove;
@@ -2397,8 +2580,22 @@ return p;
         premove = null;
         rematchBtn.textContent = g.rematchOffer === topColor ? "Accept Rematch!" : (g.rematchOffer === myColor ? "Rematch Sent..." : "Rematch");
       }
-      document.getElementById("topPlayerName").textContent = (topColor === "w" ? g.white?.name : g.black?.name) || "Waiting for opponent...";
-      document.getElementById("bottomPlayerName").textContent = (myColor === "w" ? g.white?.name : g.black?.name) || getNick();
+
+      const topObj = topColor === "w" ? g.white : g.black;
+      const bottomObj = myColor === "w" ? g.white : g.black;
+      document.getElementById("topPlayerName").textContent = topObj?.name || "Waiting for opponent...";
+      document.getElementById("bottomPlayerName").textContent = bottomObj?.name || getNick();
+
+      const topRatingEl = document.getElementById("topPlayerRating");
+      const topRatingTxt = getPlayerRatingText(topObj?.id, g.timeControl, g.inc);
+      topRatingEl.textContent = topRatingTxt;
+      topRatingEl.classList.toggle("hidden", !topRatingTxt);
+
+      const bottomRatingEl = document.getElementById("bottomPlayerRating");
+      const bottomRatingTxt = getPlayerRatingText(bottomObj?.id || getMyId(), g.timeControl, g.inc);
+      bottomRatingEl.textContent = bottomRatingTxt;
+      bottomRatingEl.classList.toggle("hidden", !bottomRatingTxt);
+
       if (g.status === "waiting") gameStatusEl.textContent = "Waiting for opponent to accept or join...";
       else if (isPlaying) {
         if (premove) {
@@ -2407,11 +2604,13 @@ return p;
           gameStatusEl.textContent = (chess.turn() === myColor ? "Your turn" : "Opponent's turn") + (chess.in_check() ? " — CHECK!" : "");
         }
       } else if (isFinished) {
-        gameStatusEl.textContent = "Game Over: " + (g.winner === "draw" ? "Draw" : (g.winner === "w" ? "White wins" : "Black wins")) + " (" + g.reason + ")";
+        const isRated = (g.white?.id || "").startsWith("u_") && (g.black?.id || "").startsWith("u_");
+        gameStatusEl.textContent = "Game Over: " + (g.winner === "draw" ? "Draw" : (g.winner === "w" ? "White wins" : "Black wins")) + " (" + g.reason + (isRated ? " • Rated" : " • Casual") + ")";
       }
       renderBoard(g.lastMove, myColor);
       tickClocks();
     }
+
     function getActiveChapter() {
       const chapters = getNormalizedChapters(currentStudyData);
       const safeIdx = Math.max(0, Math.min(studyChapterIndex, chapters.length - 1));
@@ -2446,7 +2645,7 @@ return p;
 
       const newStudyRef = db.ref("studies").push();
       const studyId = newStudyRef.key;
-      const ownerProof = await getUserProof(studyId);
+      const ownerProof = await getUserProof();
       const startFen = new Chess().fen();
 
       const firstChapter = {
@@ -2536,7 +2735,7 @@ return p;
       const updatedCollabs = Object.assign({}, currentStudyData.collaborators || {});
       updatedCollabs[targetKey] = true;
 
-      const ownerProof = await getUserProof(activeStudyId);
+      const ownerProof = await getUserProof();
       const patch = { collaborators: updatedCollabs };
       if (ownerProof) patch.ownerProof = ownerProof;
 
@@ -2549,7 +2748,7 @@ return p;
       const updatedCollabs = Object.assign({}, currentStudyData.collaborators || {});
       delete updatedCollabs[collabKey];
 
-      const ownerProof = await getUserProof(activeStudyId);
+      const ownerProof = await getUserProof();
       const patch = { collaborators: updatedCollabs };
       if (ownerProof) patch.ownerProof = ownerProof;
 
@@ -2765,7 +2964,7 @@ return p;
     toggleVisibilityBtn.onclick = async () => {
       if (!activeStudyId || !isStudyOwner()) return;
       const nextVis = (currentStudyData.visibility || "public") === "private" ? "public" : "private";
-      const ownerProof = await getUserProof(activeStudyId);
+      const ownerProof = await getUserProof();
       const patch = { visibility: nextVis };
       if (ownerProof) patch.ownerProof = ownerProof;
       await db.ref("studies/" + activeStudyId).update(patch);
@@ -3350,3 +3549,4 @@ return p;
 </script>
 </body>
 </html>
+
