@@ -101,7 +101,6 @@
     .invite-card { margin-top: 6px; padding: 8px 10px; background: #181614; border-radius: 4px; border-left: 3px solid var(--accent); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
     .inbox-compose { border-top: 1px solid var(--border); padding: 10px; background: #22201d; display: flex; flex-direction: column; gap: 8px; }
     .inbox-block-banner { border-top: 1px solid var(--border); padding: 10px 14px; background: #261a1a; color: #ffb3b3; font-size: 0.86rem; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-
     /* Lichess-style Board */
     .game-layout { display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; align-items: flex-start; }
     .board-wrap { position: relative; width: min(90vw, 512px); height: min(90vw, 512px); }
@@ -226,6 +225,7 @@
     <span id="connectionStatus" class="badge">Connecting...</span>
   </div>
 </header>
+
 <!-- OPTIONAL LOGIN / REGISTER MODAL -->
 <div id="authModal" class="modal-backdrop hidden">
   <div class="modal-card">
@@ -243,7 +243,6 @@
     </div>
   </div>
 </div>
-
 <div class="container">
   <div id="errorBanner" class="hidden"></div>
 
@@ -446,7 +445,6 @@
         </div>
       </div>
     </div>
-
     <!-- INBOX TAB -->
     <div id="inboxTabSection" class="hidden">
       <div id="inboxGuestPrompt" class="card">
@@ -840,7 +838,6 @@
         });
       }
     }
-
     function appendModButtons(containerEl, senderName, allowTourneyTimeout) {
       if (!isLoggedIn() || !senderName || senderName === "Anonymous") return;
       const senderKey = senderName.toLowerCase();
@@ -1685,7 +1682,6 @@
     timeControlSelect.onchange = () => {
       customTimeWrap.classList.toggle("hidden", timeControlSelect.value !== "custom");
     };
-
     const PIECE_SVGS = {
       wp: '<svg class="piece-svg" viewBox="0 0 45 45"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linecap="round"/></svg>',
       wn: '<svg class="piece-svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 22,10 C 32.5,11 38.5,18 38,39 L 15,39 C 15,30 25,32.5 23,18" fill="#ffffff"/><path d="M 24,18 C 24.38,20.91 18.45,25.37 16,27 C 13,29 13.18,31.34 11,31 C 9.958,30.06 12.41,27.96 11,28 C 10,28 11.19,29.23 10,30 C 9,30 5.997,31 6,26 C 6,24 12,14 12,14 C 12,14 13.89,12.1 14,10.5 C 13.27,9.506 13.5,8.5 13.5,7.5 C 14.5,6.5 16.5,10 16.5,10 L 18.5,10 C 18.5,10 19.28,8.008 21,7 C 22,7 22,10 22,10" fill="#ffffff"/><path d="M 9.5 25.5 A 0.5 0.5 0 1 1 8.5,25.5 A 0.5 0.5 0 1 1 9.5 25.5 z" fill="#000000"/><path d="M 15 15.5 A 0.5 1.5 0 1 1 14,15.5 A 0.5 1.5 0 1 1 15 15.5 z" transform="matrix(0.866,0.5,-0.5,0.866,9.693,-5.173)" fill="#000000"/></g></svg>',
@@ -1968,632 +1964,678 @@
         actionBtn.textContent = "Login to Compete";
         withdrawBtn.classList.add("hidden");
         statusBanner.textContent = "Guests cannot enter tournaments. Log in or register a free account to join!";
-      } else if (me && me.status === "playing" && me
-.activeGameId) {
-actionBtn.classList.remove("hidden");
-actionBtn.textContent = "Return to Game";
-withdrawBtn.classList.add("hidden");
-statusBanner.textContent = "Your tournament match is live!";
-} else if (isQueued) {
-actionBtn.classList.add("hidden");
-withdrawBtn.classList.remove("hidden");
-statusBanner.textContent = "Searching for an opponent in the pairing queue...";
-} else {
-actionBtn.classList.remove("hidden");
-actionBtn.textContent = me ? "Find Next Match" : "Join & Play";
-withdrawBtn.classList.add("hidden");
-statusBanner.textContent = me
-? "Paused. Click Find Next Match whenever you're ready for your next opponent!"
-: "Click Join & Play to enter the arena and get paired automatically!";
-}
-const standingsBody = document.getElementById("tourneyStandingsBody");
-const sortedPlayers = Object.entries(t.players || {}).sort((a, b) => {
-if ((b[1].score || 0) !== (a[1].score || 0)) return (b[1].score || 0) - (a[1].score || 0);
-return (b[1].wins || 0) - (a[1].wins || 0);
-});
-standingsBody.innerHTML = "";
-if (sortedPlayers.length === 0) {
-standingsBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px;">No players joined yet.</td></tr>';
-} else {
-sortedPlayers.forEach(([pId, p], idx) => {
-const tr = document.createElement("tr");
-const isWaiting = t.waitingPlayer && t.waitingPlayer.id === pId;
-const statusLabel = isEnded
-? (idx === 0 ? '<span class="badge gold">🏆 Champion</span>' : "Done")
-: (p.status === "playing" ? '<span class="badge public">Playing</span>' : (isWaiting ? '<span class="badge collab">Pairing...</span>' : "Ready"));
-const streakBadge = (p.streak || 0) >= 2 ? '<span class="streak-fire">🔥' + p.streak + '</span>' : '';
-  tr.innerHTML =
-    '<td><b>' + (idx + 1) + '</b></td>' +
-    '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(p.name) + streakBadge + '</td>' +
-    '<td><b style="color:#b6f279;">' + (p.score || 0) + '</b></td>' +
-    '<td>' + (p.wins || 0) + ' / ' + (p.draws || 0) + ' / ' + (p.losses || 0) + '</td>' +
-    '<td>' + statusLabel + '</td>';
-  standingsBody.appendChild(tr);
-});
-}
-updateTourneyCountdown();
-}
-document.getElementById("tourneyActionBtn").onclick = async () => {
-if (!activeTourneyId || !currentTourneyData) return;
-if (!isLoggedIn()) {
-openAuthModal("Log in or register a free account to compete in arena tournaments.");
-return;
-}
-if (serverNow() >= (currentTourneyData.endsAt || 0)) return;
-const uid = getMyId();
-const me = currentTourneyData.players?.[uid];
-if (me && me.status === "playing" && me.activeGameId) {
-const gSnap = await db.ref("games/" + me.activeGameId).once("value");
-const g = gSnap.val();
-if (g && g.status === "playing") {
-enterGame(me.activeGameId, g.white?.id === uid ? "w" : "b");
-return;
-}
-}
-const myName = getNick();
-const tRef = db.ref("tournaments/" + activeTourneyId);
-let pairedOpponent = null;
-await tRef.transaction((t) => {
-if (!t || serverNow() >= (t.endsAt || 0)) return t;
-if (!t.players) t.players = {};
-if (!t.players[uid]) {
-t.players[uid] = { name: myName, score: 0, wins: 0, draws: 0, losses: 0, streak: 0, status: "idle" };
-}
-t.players[uid].status = "idle";
-t.players[uid].activeGameId = null;
-if (!t.waitingPlayer || t.waitingPlayer.id === uid) {
-  t.waitingPlayer = { id: uid, name: myName };
-  pairedOpponent = null;
-} else {
-  pairedOpponent = t.waitingPlayer;
-  t.waitingPlayer = null;
-  t.players[uid].status = "playing";
-  if (t.players[pairedOpponent.id]) {
-    t.players[pairedOpponent.id].status = "playing";
-  }
-}
-return t;
-});
-if (pairedOpponent) {
-const mySide = Math.random() < 0.5 ? "w" : "b";
-const time = currentTourneyData.time || 180;
-const inc = currentTourneyData.inc || 0;
-const newGameRef = db.ref("games").push();
-const gameId = newGameRef.key;
-await newGameRef.set({
-  status: "playing",
-  tournamentId: activeTourneyId,
-  fen: new Chess().fen(),
-  timeControl: time,
-  inc: inc,
-  wTime: time,
-  bTime: time,
-  lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
-  lastMove: null,
-  white: mySide === "w" ? { id: uid, name: myName } : { id: pairedOpponent.id, name: pairedOpponent.name },
-  black: mySide === "b" ? { id: uid, name: myName } : { id: pairedOpponent.id, name: pairedOpponent.name },
-  winner: null,
-  reason: null
-});
+      } else if (me && me.status === "playing" && me.activeGameId) {
+        actionBtn.classList.remove("hidden");
+        actionBtn.textContent = "Return to Game";
+        withdrawBtn.classList.add("hidden");
+        statusBanner.textContent = "Your tournament match is live!";
+      } else if (isQueued) {
+        actionBtn.classList.add("hidden");
+        withdrawBtn.classList.remove("hidden");
+        statusBanner.textContent = "Searching for an opponent in the pairing queue...";
+      } else {
+        actionBtn.classList.remove("hidden");
+        actionBtn.textContent = me ? "Find Next Match" : "Join & Play";
+        withdrawBtn.classList.add("hidden");
+        statusBanner.textContent = me
+          ? "Paused. Click Find Next Match whenever you're ready for your next opponent!"
+          : "Click Join & Play to enter the arena and get paired automatically!";
+      }
 
-await db.ref("tournaments/" + activeTourneyId + "/players/" + uid).update({ status: "playing", activeGameId: gameId });
-await db.ref("tournaments/" + activeTourneyId + "/players/" + pairedOpponent.id).update({ status: "playing", activeGameId: gameId });
-enterGame(gameId, mySide);
-}
-};
-document.getElementById("tourneyWithdrawBtn").onclick = async () => {
-if (!activeTourneyId || !isLoggedIn()) return;
-const uid = getMyId();
-await db.ref("tournaments/" + activeTourneyId + "/waitingPlayer").transaction((cur) => {
-return cur && cur.id === uid ? null : cur;
-});
-};
-function renderTourneyChatMessages(msgs) {
-const box = document.getElementById("tourneyChatMessages");
-const uid = getMyId();
-box.innerHTML = '<div class="chat-msg system">Good luck to all players!</div>';
-if (msgs) {
-Object.values(msgs).forEach((m) => {
-const div = document.createElement("div");
-div.className = "chat-msg" + (m.senderId === uid ? " me" : "");
-const isHost = currentTourneyData && m.senderId === currentTourneyData.hostId;
-const roleTag = isHost ? ' <span class="badge gold" style="padding:1px 5px; font-size:0.68rem;">Host</span>' : '';
-div.innerHTML = '<span class="sender">' + escapeHtml(m.senderName) + roleTag + ':</span><span>' + escapeHtml(m.text) + '</span>';
-appendModButtons(div, m.senderName, true);
-box.appendChild(div);
-});
-}
-box.scrollTop = box.scrollHeight;
-}
-document.getElementById("tourneyChatForm").onsubmit = async (e) => {
-e.preventDefault();
-if (!isLoggedIn() || !activeTourneyId) return;
-if (getMyGlobalBanUntil() > 0 || getMyTourneyTimeoutUntil() > 0) return;
-const input = document.getElementById("tourneyChatInput");
-const text = input.value.trim();
-if (!text) return;
-input.value = "";
-await db.ref("tournamentChats/" + activeTourneyId).push({
-senderId: getMyId(),
-senderName: getNick(),
-text: text.substring(0, 200),
-ts: firebase.database.ServerValue.TIMESTAMP
-});
-};
-async function recordTournamentGameOutcome(gameObj) {
-if (!gameObj || !gameObj.tournamentId || gameObj.status !== "finished" || tourneyResultReported) return;
-const uid = getMyId();
-const mySide = gameObj.white?.id === uid ? "w" : (gameObj.black?.id === uid ? "b" : null);
-if (!mySide) return;
-tourneyResultReported = true;
-const tId = gameObj.tournamentId;
-const playerRef = db.ref("tournaments/" + tId + "/players/" + uid);
-await playerRef.transaction((p) => {
-if (!p) return p;
-if (p.lastScoredGameId === activeGameId) return p;
-p.lastScoredGameId = activeGameId;
-p.status = "idle";
-p.activeGameId = null;
-if (gameObj.winner === "draw") {
-  p.draws = (p.draws || 0) + 1;
-  p.score = (p.score || 0) + 1;
-  p.streak = 0;
-} else if (gameObj.winner === mySide) {
-  p.wins = (p.wins || 0) + 1;
-  const prevStreak = p.streak || 0;
-  const pts = prevStreak >= 2 ? 3 : 2;
-  p.score = (p.score || 0) + pts;
-  p.streak = prevStreak + 1;
-} else {
-  p.losses = (p.losses || 0) + 1;
-  p.streak = 0;
-}
-return p;
-});
-}
-// ==========================================
-// 2. ADAPTIVE PEERJS + PLAY MODE HANDLERS
-// ==========================================
-function cleanupPeerSession() {
-if (p2pFallbackTimer) {
-clearTimeout(p2pFallbackTimer);
-p2pFallbackTimer = null;
-}
-if (peerConn) {
-try { peerConn.close(); } catch () {}
-peerConn = null;
-}
-if (peerInstance) {
-try { peerInstance.destroy(); } catch () {}
-peerInstance = null;
-}
-p2pConnected = false;
-p2pInitializedForGame = null;
-p2pDialedPeerId = null;
-updateP2PBadge("Firebase", false);
-}
-function updateP2PBadge(label, isDirect) {
-if (!p2pStatusBadge) return;
-p2pStatusBadge.textContent = label;
-p2pStatusBadge.style.background = isDirect ? "#2d5a1e" : "#383531";
-}
-function hasLowClock(g) {
-if (!g) return true;
-return (g.wTime || 0) < 30 || (g.bTime || 0) < 30;
-}
-function setupP2PConnection(conn) {
-peerConn = conn;
-conn.on("open", () => {
-if (p2pFallbackTimer) {
-clearTimeout(p2pFallbackTimer);
-p2pFallbackTimer = null;
-}
-p2pConnected = true;
-updateP2PBadge("P2P Direct", true);
-});
-conn.on("data", async (msg) => {
-if (!msg || typeof msg !== "object" || !currentGameData || currentGameData.status !== "playing") return;
-if (msg.type === "move" && msg.from && msg.to) {
-  const testMove = chess.move({ from: msg.from, to: msg.to, promotion: msg.promotion });
-  if (!testMove) return;
+      const standingsBody = document.getElementById("tourneyStandingsBody");
+      const sortedPlayers = Object.entries(t.players || {}).sort((a, b) => {
+        if ((b[1].score || 0) !== (a[1].score || 0)) return (b[1].score || 0) - (a[1].score || 0);
+        return (b[1].wins || 0) - (a[1].wins || 0);
+      });
 
-  currentGameData.fen = chess.fen();
-  currentGameData.wTime = typeof msg.wTime === "number" ? msg.wTime : currentGameData.wTime;
-  currentGameData.bTime = typeof msg.bTime === "number" ? msg.bTime : currentGameData.bTime;
-  currentGameData.lastMoveAt = serverNow();
-  currentGameData.lastMove = { from: testMove.from, to: testMove.to };
-  currentGameData.drawOffer = null;
+      standingsBody.innerHTML = "";
+      if (sortedPlayers.length === 0) {
+        standingsBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px;">No players joined yet.</td></tr>';
+      } else {
+        sortedPlayers.forEach(([pId, p], idx) => {
+          const tr = document.createElement("tr");
+          const isWaiting = t.waitingPlayer && t.waitingPlayer.id === pId;
+          const statusLabel = isEnded
+            ? (idx === 0 ? '<span class="badge gold">&#127942; Champion</span>' : "Done")
+            : (p.status === "playing" ? '<span class="badge public">Playing</span>' : (isWaiting ? '<span class="badge collab">Pairing...</span>' : "Ready"));
+          const streakBadge = (p.streak || 0) >= 2 ? '<span class="streak-fire">&#128293;' + p.streak + '</span>' : '';
 
-  if (msg.status === "finished") {
-    currentGameData.status = "finished";
-    currentGameData.winner = msg.winner;
-    currentGameData.reason = msg.reason;
-  }
-
-  if (chess.turn() === myColor && premove) {
-    const pm = premove;
-    premove = null;
-    const legal = chess.moves({ verbose: true }).some(m => m.from === pm.from && m.to === pm.to);
-    if (legal) {
-      executeMove(pm.from, pm.to, pm.promotion);
-      return;
+          tr.innerHTML =
+            '<td><b>' + (idx + 1) + '</b></td>' +
+            '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(p.name) + streakBadge + '</td>' +
+            '<td><b style="color:#b6f279;">' + (p.score || 0) + '</b></td>' +
+            '<td>' + (p.wins || 0) + ' / ' + (p.draws || 0) + ' / ' + (p.losses || 0) + '</td>' +
+            '<td>' + statusLabel + '</td>';
+          standingsBody.appendChild(tr);
+        });
+      }
+      updateTourneyCountdown();
     }
-  }
-  updateGameUI(currentGameData);
-} else if (msg.type === "draw_offer") {
-  currentGameData.drawOffer = myColor === "w" ? "b" : "w";
-  updateGameUI(currentGameData);
-} else if (msg.type === "draw_accept") {
-  await db.ref("games/" + activeGameId).update({
-    fen: chess.fen(),
-    status: "finished",
-    winner: "draw",
-    reason: "Mutual agreement",
-    drawOffer: null
-  });
-} else if (msg.type === "resign") {
-  await db.ref("games/" + activeGameId).update({
-    fen: chess.fen(),
-    status: "finished",
-    winner: myColor,
-    reason: (myColor === "w" ? "Black" : "White") + " resigned",
-    drawOffer: null
-  });
-} else if (msg.type === "chat" && msg.text) {
-  const div = document.createElement("div");
-  div.className = "chat-msg";
-  div.innerHTML = '<span class="sender">' + escapeHtml(msg.senderName || "Opponent") + ':</span><span>' + escapeHtml(String(msg.text).substring(0, 200)) + '</span>';
-  appendModButtons(div, msg.senderName, false);
-  chatMessagesEl.appendChild(div);
-  chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
-}
-});
-conn.on("close", () => {
-p2pConnected = false;
-updateP2PBadge("Firebase", false);
-});
-conn.on("error", () => {
-p2pConnected = false;
-updateP2PBadge("Firebase", false);
-});
-}
-function maybeStartAdaptivePeerJS(gameId, g) {
-if (typeof window.Peer === "undefined" || !g || g.status !== "playing") return;
-if (hasLowClock(g)) {
-if (p2pFallbackTimer) {
-clearTimeout(p2pFallbackTimer);
-p2pFallbackTimer = null;
-}
-updateP2PBadge("Firebase (<30s)", false);
-return;
-}
-if (p2pInitializedForGame !== gameId) {
-p2pInitializedForGame = gameId;
-const waitMs = (g.timeControl || 300) < 180 ? 1500 : 3500;
-updateP2PBadge("P2P (" + (waitMs / 1000) + "s)...", false);
-const peer = new window.Peer();
-peerInstance = peer;
 
-p2pFallbackTimer = setTimeout(() => {
-  if (!p2pConnected) {
-    if (peerInstance) {
-      try { peerInstance.destroy(); } catch (_) {}
-      peerInstance = null;
+    document.getElementById("tourneyActionBtn").onclick = async () => {
+      if (!activeTourneyId || !currentTourneyData) return;
+      if (!isLoggedIn()) {
+        openAuthModal("Log in or register a free account to compete in arena tournaments.");
+        return;
+      }
+      if (serverNow() >= (currentTourneyData.endsAt || 0)) return;
+
+      const uid = getMyId();
+      const me = currentTourneyData.players?.[uid];
+      if (me && me.status === "playing" && me.activeGameId) {
+        const gSnap = await db.ref("games/" + me.activeGameId).once("value");
+        const g = gSnap.val();
+        if (g && g.status === "playing") {
+          enterGame(me.activeGameId, g.white?.id === uid ? "w" : "b");
+          return;
+        }
+      }
+
+      const myName = getNick();
+      const tRef = db.ref("tournaments/" + activeTourneyId);
+      let pairedOpponent = null;
+
+      await tRef.transaction((t) => {
+        if (!t || serverNow() >= (t.endsAt || 0)) return t;
+        if (!t.players) t.players = {};
+        if (!t.players[uid]) {
+          t.players[uid] = { name: myName, score: 0, wins: 0, draws: 0, losses: 0, streak: 0, status: "idle" };
+        }
+        t.players[uid].status = "idle";
+        t.players[uid].activeGameId = null;
+
+        if (!t.waitingPlayer || t.waitingPlayer.id === uid) {
+          t.waitingPlayer = { id: uid, name: myName };
+          pairedOpponent = null;
+        } else {
+          pairedOpponent = t.waitingPlayer;
+          t.waitingPlayer = null;
+          t.players[uid].status = "playing";
+          if (t.players[pairedOpponent.id]) {
+            t.players[pairedOpponent.id].status = "playing";
+          }
+        }
+        return t;
+      });
+
+      if (pairedOpponent) {
+        const mySide = Math.random() < 0.5 ? "w" : "b";
+        const time = currentTourneyData.time || 180;
+        const inc = currentTourneyData.inc || 0;
+        const newGameRef = db.ref("games").push();
+        const gameId = newGameRef.key;
+
+        await newGameRef.set({
+          status: "playing",
+          tournamentId: activeTourneyId,
+          fen: new Chess().fen(),
+          timeControl: time,
+          inc: inc,
+          wTime: time,
+          bTime: time,
+          lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
+          lastMove: null,
+          white: mySide === "w" ? { id: uid, name: myName } : { id: pairedOpponent.id, name: pairedOpponent.name },
+          black: mySide === "b" ? { id: uid, name: myName } : { id: pairedOpponent.id, name: pairedOpponent.name },
+          winner: null,
+          reason: null
+        });
+
+        await db.ref("tournaments/" + activeTourneyId + "/players/" + uid).update({ status: "playing", activeGameId: gameId });
+        await db.ref("tournaments/" + activeTourneyId + "/players/" + pairedOpponent.id).update({ status: "playing", activeGameId: gameId });
+        enterGame(gameId, mySide);
+      }
+    };
+
+    document.getElementById("tourneyWithdrawBtn").onclick = async () => {
+      if (!activeTourneyId || !isLoggedIn()) return;
+      const uid = getMyId();
+      await db.ref("tournaments/" + activeTourneyId + "/waitingPlayer").transaction((cur) => {
+        return cur && cur.id === uid ? null : cur;
+      });
+    };
+
+    function renderTourneyChatMessages(msgs) {
+      const box = document.getElementById("tourneyChatMessages");
+      const uid = getMyId();
+      box.innerHTML = '<div class="chat-msg system">Good luck to all players!</div>';
+      if (msgs) {
+        Object.values(msgs).forEach((m) => {
+          const div = document.createElement("div");
+          div.className = "chat-msg" + (m.senderId === uid ? " me" : "");
+          const isHost = currentTourneyData && m.senderId === currentTourneyData.hostId;
+          const roleTag = isHost ? ' <span class="badge gold" style="padding:1px 5px; font-size:0.68rem;">Host</span>' : '';
+          div.innerHTML = '<span class="sender">' + escapeHtml(m.senderName) + roleTag + ':</span><span>' + escapeHtml(m.text) + '</span>';
+          appendModButtons(div, m.senderName, true);
+          box.appendChild(div);
+        });
+      }
+      box.scrollTop = box.scrollHeight;
     }
-    updateP2PBadge("Firebase", false);
-  }
-}, waitMs);
 
-peer.on("open", (id) => {
-  if (p2pInitializedForGame !== gameId || !peerInstance) return;
-  const field = myColor === "w" ? "wPeerId" : "bPeerId";
-  db.ref("games/" + gameId).update({ [field]: id });
-});
+    document.getElementById("tourneyChatForm").onsubmit = async (e) => {
+      e.preventDefault();
+      if (!isLoggedIn() || !activeTourneyId) return;
+      if (getMyGlobalBanUntil() > 0 || getMyTourneyTimeoutUntil() > 0) return;
+      const input = document.getElementById("tourneyChatInput");
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      await db.ref("tournamentChats/" + activeTourneyId).push({
+        senderId: getMyId(),
+        senderName: getNick(),
+        text: text.substring(0, 200),
+        ts: firebase.database.ServerValue.TIMESTAMP
+      });
+    };
 
-peer.on("connection", (incomingConn) => {
-  setupP2PConnection(incomingConn);
-});
+    async function recordTournamentGameOutcome(gameObj) {
+      if (!gameObj || !gameObj.tournamentId || gameObj.status !== "finished" || tourneyResultReported) return;
+      const uid = getMyId();
+      const mySide = gameObj.white?.id === uid ? "w" : (gameObj.black?.id === uid ? "b" : null);
+      if (!mySide) return;
 
-peer.on("error", () => {
-  updateP2PBadge("Firebase", false);
-});
-}
-if (myColor === "b" && g.wPeerId && peerInstance && !p2pConnected && p2pDialedPeerId !== g.wPeerId) {
-p2pDialedPeerId = g.wPeerId;
-const outConn = peerInstance.connect(g.wPeerId, { reliable: true });
-setupP2PConnection(outConn);
-}
-}
-document.getElementById("createGameBtn").onclick = async () => {
-try {
-let time = 300;
-let inc = 0;
-if (timeControlSelect.value === "custom") {
-  const m = Math.max(1, Math.min(180, parseInt(document.getElementById("customMins").value, 10) || 5));
-  const s = Math.max(0, Math.min(60, parseInt(document.getElementById("customInc").value, 10) || 0));
-  time = m * 60;
-  inc = s;
-} else {
-  const parts = timeControlSelect.value.split("|");
-  time = parseInt(parts[0], 10);
-  inc = parseInt(parts[1], 10) || 0;
-}
+      tourneyResultReported = true;
+      const tId = gameObj.tournamentId;
+      const playerRef = db.ref("tournaments/" + tId + "/players/" + uid);
 
-const pref = document.getElementById("colorPref").value;
-const hostColor = pref === "random" ? (Math.random() < 0.5 ? "w" : "b") : pref;
-const uid = getMyId();
+      await playerRef.transaction((p) => {
+        if (!p) return p;
+        if (p.lastScoredGameId === activeGameId) return p;
+        p.lastScoredGameId = activeGameId;
+        p.status = "idle";
+        p.activeGameId = null;
 
-const newGameRef = db.ref("games").push();
-const gameId = newGameRef.key;
+        if (gameObj.winner === "draw") {
+          p.draws = (p.draws || 0) + 1;
+          p.score = (p.score || 0) + 1;
+          p.streak = 0;
+        } else if (gameObj.winner === mySide) {
+          p.wins = (p.wins || 0) + 1;
+          const prevStreak = p.streak || 0;
+          const pts = prevStreak >= 2 ? 3 : 2;
+          p.score = (p.score || 0) + pts;
+          p.streak = prevStreak + 1;
+        } else {
+          p.losses = (p.losses || 0) + 1;
+          p.streak = 0;
+        }
+        return p;
+      });
+    }
+    // ==========================================
+    // 2. ADAPTIVE PEERJS + PLAY MODE HANDLERS
+    // ==========================================
+    function cleanupPeerSession() {
+      if (p2pFallbackTimer) {
+        clearTimeout(p2pFallbackTimer);
+        p2pFallbackTimer = null;
+      }
+      if (peerConn) {
+        try { peerConn.close(); } catch (_) {}
+        peerConn = null;
+      }
+      if (peerInstance) {
+        try { peerInstance.destroy(); } catch (_) {}
+        peerInstance = null;
+      }
+      p2pConnected = false;
+      p2pInitializedForGame = null;
+      p2pDialedPeerId = null;
+      updateP2PBadge("Firebase", false);
+    }
 
-await newGameRef.set({
-  status: "waiting",
-  fen: new Chess().fen(),
-  timeControl: time,
-  inc: inc,
-  wTime: time,
-  bTime: time,
-  lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
-  lastMove: null,
-  white: hostColor === "w" ? { id: uid, name: getNick() } : null,
-  black: hostColor === "b" ? { id: uid, name: getNick() } : null,
-  winner: null,
-  reason: null
-});
+    function updateP2PBadge(label, isDirect) {
+      if (!p2pStatusBadge) return;
+      p2pStatusBadge.textContent = label;
+      p2pStatusBadge.style.background = isDirect ? "#2d5a1e" : "#383531";
+    }
 
-const specificLobbyRef = db.ref("lobby/" + gameId);
-await specificLobbyRef.set({
-  hostId: uid,
-  hostName: getNick(),
-  hostColor: pref,
-  time: time,
-  inc: inc,
-  createdAt: firebase.database.ServerValue.TIMESTAMP
-});
-specificLobbyRef.onDisconnect().remove();
-enterGame(gameId, hostColor);
-} catch (err) {
-showError("Could not create game: " + err.message);
-}
-};
-async function cancelMyLobbyGame(gameId) {
-await db.ref("lobby/" + gameId).remove();
-await db.ref("games/" + gameId).remove();
-leaveBoardToLobby();
-}
-async function joinLobbyGame(gameId) {
-const specificLobbyRef = db.ref("lobby/" + gameId);
-const tx = await specificLobbyRef.transaction((cur) => (cur === null ? undefined : null));
-if (!tx.committed) {
-alert("Someone else just joined that game!");
-return;
-}
-const gameRef = db.ref("games/" + gameId);
-const uid = getMyId();
-let assignedColor = "b";
-await gameRef.transaction((game) => {
-if (!game || game.status !== "waiting") return game;
-if (!game.white) {
-game.white = { id: uid, name: getNick() };
-assignedColor = "w";
-} else {
-game.black = { id: uid, name: getNick() };
-assignedColor = "b";
-}
-game.status = "playing";
-game.lastMoveAt = firebase.database.ServerValue.TIMESTAMP;
-return game;
-});
-enterGame(gameId, assignedColor);
-}
-function enterGame(gameId, color) {
-cleanupPeerSession();
-currentMode = "play";
-activeGameId = gameId;
-myColor = color;
-selectedSq = null;
-legalTargets = [];
-premove = null;
-timeoutReported = false;
-tourneyResultReported = false;
-closePromotionModal();
-chatMessagesEl.innerHTML = '<div class="chat-msg system">Say hi to your opponent!</div>';
-lobbyView.classList.add("hidden");
-gameView.classList.remove("hidden");
-playSidePanel.classList.remove("hidden");
-studySidePanel.classList.add("hidden");
-refreshAllChatPermissionsUI();
-if (activeGameRef) activeGameRef.off();
-activeGameRef = db.ref("games/" + gameId);
-activeGameRef.on("value", (snap) => {
-const g = snap.val();
-if (!g) {
-leaveBoardToLobby();
-return;
-}
-currentGameData = g;
-chess.load(g.fen);
-if (g.status === "playing") {
-maybeStartAdaptivePeerJS(gameId, g);
-}
-if (g.status === "finished") {
-cleanupPeerSession();
-if (g.tournamentId) {
-recordTournamentGameOutcome(g);
-}
-}
-if (g.status === "playing" && chess.turn() === myColor && premove) {
-const pm = premove;
-premove = null;
-const legal = chess.moves({ verbose: true }).some(m => m.from === pm.from && m.to === pm.to);
-if (legal) {
-executeMove(pm.from, pm.to, pm.promotion);
-return;
-}
-}
-updateGameUI(g);
-});
-if (activeChatRef) activeChatRef.off();
-activeChatRef = db.ref("games/" + gameId + "/chat");
-activeChatRef.on("value", (snap) => {
-const msgs = snap.val();
-const uid = getMyId();
-chatMessagesEl.innerHTML = '<div class="chat-msg system">Say hi to your opponent!</div>';
-if (msgs) {
-Object.values(msgs).forEach((m) => {
-const div = document.createElement("div");
-div.className = "chat-msg" + (m.senderId === uid ? " me" : "");
-div.innerHTML = '<span class="sender">' + escapeHtml(m.senderName) + ':</span><span>' + escapeHtml(m.text) + '</span>';
-appendModButtons(div, m.senderName, false);
-chatMessagesEl.appendChild(div);
-});
-}
-chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
-});
-if (clockInterval) clearInterval(clockInterval);
-clockInterval = setInterval(tickClocks, 100);
-}
-document.getElementById("chatForm").onsubmit = async (e) => {
-e.preventDefault();
-if (!isLoggedIn() || getMyGlobalBanUntil() > 0) return;
-const text = chatInput.value.trim();
-if (!text || !activeGameId) return;
-chatInput.value = "";
-const cleanText = text.substring(0, 200);
-if (p2pConnected && peerConn && peerConn.open) {
-peerConn.send({ type: "chat", senderName: getNick(), text: cleanText });
-const div = document.createElement("div");
-div.className = "chat-msg me";
-div.innerHTML = '<span class="sender">' + escapeHtml(getNick()) + ':</span><span>' + escapeHtml(cleanText) + '</span>';
-chatMessagesEl.appendChild(div);
-chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
-return;
-}
-await db.ref("games/" + activeGameId + "/chat").push({
-senderId: getMyId(),
-senderName: getNick(),
-text: cleanText,
-ts: firebase.database.ServerValue.TIMESTAMP
-});
-};
-drawBtn.onclick = async () => {
-if (!currentGameData || currentGameData.status !== "playing") return;
-const oppColor = myColor === "w" ? "b" : "w";
-if (currentGameData.drawOffer === oppColor) {
-if (p2pConnected && peerConn && peerConn.open) {
-peerConn.send({ type: "draw_accept" });
-}
-await db.ref("games/" + activeGameId).update({ fen: chess.fen(), status: "finished", winner: "draw", reason: "Mutual agreement", drawOffer: null });
-} else if (!currentGameData.drawOffer) {
-if (p2pConnected && peerConn && peerConn.open) {
-currentGameData.drawOffer = myColor;
-peerConn.send({ type: "draw_offer" });
-updateGameUI(currentGameData);
-} else {
-await db.ref("games/" + activeGameId).update({ drawOffer: myColor });
-}
-}
-};
-resignBtn.onclick = async () => {
-if (!currentGameData || currentGameData.status !== "playing") return;
-if (p2pConnected && peerConn && peerConn.open) {
-peerConn.send({ type: "resign" });
-}
-await db.ref("games/" + activeGameId).update({
-fen: chess.fen(),
-status: "finished",
-winner: myColor === "w" ? "b" : "w",
-reason: (myColor === "w" ? "White" : "Black") + " resigned",
-drawOffer: null
-});
-};
-rematchBtn.onclick = async () => {
-if (!currentGameData || currentGameData.status !== "finished" || currentGameData.tournamentId) return;
-const oppColor = myColor === "w" ? "b" : "w";
-if (currentGameData.rematchOffer === oppColor) {
-const newGameRef = db.ref("games").push();
-const newId = newGameRef.key;
-const t = currentGameData.timeControl || 300;
-const inc = currentGameData.inc || 0;
-await newGameRef.set({
-status: "playing",
-fen: new Chess().fen(),
-timeControl: t,
-inc: inc,
-wTime: t,
-bTime: t,
-lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
-lastMove: null,
-white: currentGameData.black,
-black: currentGameData.white,
-winner: null,
-reason: null
-});
-await db.ref("games/" + activeGameId).update({ nextGameId: newId });
-} else if (!currentGameData.rematchOffer) {
-await db.ref("games/" + activeGameId).update({ rematchOffer: myColor });
-}
-};
-backToTourneyBtn.onclick = () => {
-const tId = currentGameData?.tournamentId || activeTourneyId;
-leaveBoardToLobby();
-if (tId) {
-switchMainTab("tourney");
-enterTournamentRoom(tId);
-}
-};
-document.getElementById("backToLobbyBtn").onclick = async () => {
-if (currentGameData && currentGameData.status === "waiting" && activeGameId) {
-await cancelMyLobbyGame(activeGameId);
-} else {
-leaveBoardToLobby();
-}
-};
-function updateGameUI(g) {
-if (g.nextGameId) {
-enterGame(g.nextGameId, myColor === "w" ? "b" : "w");
-return;
-}
-const topColor = myColor === "w" ? "b" : "w";
-const isPlaying = g.status === "playing";
-const isFinished = g.status === "finished";
-const isTourneyGame = Boolean(g.tournamentId);
-gameTourneyBadge.classList.toggle("hidden", !isTourneyGame);
-drawBtn.classList.toggle("hidden", !isPlaying);
-resignBtn.classList.toggle("hidden", !isPlaying);
-rematchBtn.classList.toggle("hidden", !isFinished || isTourneyGame);
-backToTourneyBtn.classList.toggle("hidden", !isFinished || !isTourneyGame);
-if (isPlaying) {
-if (g.drawOffer === topColor) {
-drawBtn.textContent = "Accept Draw?";
-drawBtn.style.background = "#629924";
-} else if (g.drawOffer === myColor) {
-drawBtn.textContent = "Draw Offered";
-drawBtn.style.background = "#3c3934";
-} else {
-drawBtn.textContent = "Offer Draw";
-drawBtn.style.background = "#3c3934";
-}
-}
-if (isFinished && !isTourneyGame) {
-premove = null;
-rematchBtn.textContent = g.rematchOffer === topColor ? "Accept Rematch!" : (g.rematchOffer === myColor ? "Rematch Sent..." : "Rematch");
-}
-document.getElementById("topPlayerName").textContent = (topColor === "w" ? g.white?.name : g.black?.name) || "Waiting for opponent...";
-document.getElementById("bottomPlayerName").textContent = (myColor === "w" ? g.white?.name : g.black?.name) || getNick();
-if (g.status === "waiting") gameStatusEl.textContent = "Waiting for opponent to accept or join...";
-else if (isPlaying) {
-if (premove) {
-gameStatusEl.textContent = "Premove queued: " + premove.from + " → " + premove.to + " (Right-click to cancel)";
-} else {
-gameStatusEl.textContent = (chess.turn() === myColor ? "Your turn" : "Opponent's turn") + (chess.in_check() ? " — CHECK!" : "");
-}
-} else if (isFinished) {
-gameStatusEl.textContent = "Game Over: " + (g.winner === "draw" ? "Draw" : (g.winner === "w" ? "White wins" : "Black wins")) + " (" + g.reason + ")";
-}
-renderBoard(g.lastMove, myColor);
-tickClocks();
-}
+    function hasLowClock(g) {
+      if (!g) return true;
+      return (g.wTime || 0) < 30 || (g.bTime || 0) < 30;
+    }
+
+    function setupP2PConnection(conn) {
+      peerConn = conn;
+      conn.on("open", () => {
+        if (p2pFallbackTimer) {
+          clearTimeout(p2pFallbackTimer);
+          p2pFallbackTimer = null;
+        }
+        p2pConnected = true;
+        updateP2PBadge("P2P Direct", true);
+      });
+
+      conn.on("data", async (msg) => {
+        if (!msg || typeof msg !== "object" || !currentGameData || currentGameData.status !== "playing") return;
+
+        if (msg.type === "move" && msg.from && msg.to) {
+          const testMove = chess.move({ from: msg.from, to: msg.to, promotion: msg.promotion });
+          if (!testMove) return;
+
+          currentGameData.fen = chess.fen();
+          currentGameData.wTime = typeof msg.wTime === "number" ? msg.wTime : currentGameData.wTime;
+          currentGameData.bTime = typeof msg.bTime === "number" ? msg.bTime : currentGameData.bTime;
+          currentGameData.lastMoveAt = serverNow();
+          currentGameData.lastMove = { from: testMove.from, to: testMove.to };
+          currentGameData.drawOffer = null;
+
+          if (msg.status === "finished") {
+            currentGameData.status = "finished";
+            currentGameData.winner = msg.winner;
+            currentGameData.reason = msg.reason;
+          }
+
+          if (chess.turn() === myColor && premove) {
+            const pm = premove;
+            premove = null;
+            const legal = chess.moves({ verbose: true }).some(m => m.from === pm.from && m.to === pm.to);
+            if (legal) {
+              executeMove(pm.from, pm.to, pm.promotion);
+              return;
+            }
+          }
+          updateGameUI(currentGameData);
+        } else if (msg.type === "draw_offer") {
+          currentGameData.drawOffer = myColor === "w" ? "b" : "w";
+          updateGameUI(currentGameData);
+        } else if (msg.type === "draw_accept") {
+          await db.ref("games/" + activeGameId).update({
+            fen: chess.fen(),
+            status: "finished",
+            winner: "draw",
+            reason: "Mutual agreement",
+            drawOffer: null
+          });
+        } else if (msg.type === "resign") {
+          await db.ref("games/" + activeGameId).update({
+            fen: chess.fen(),
+            status: "finished",
+            winner: myColor,
+            reason: (myColor === "w" ? "Black" : "White") + " resigned",
+            drawOffer: null
+          });
+        } else if (msg.type === "chat" && msg.text) {
+          const div = document.createElement("div");
+          div.className = "chat-msg";
+          div.innerHTML = '<span class="sender">' + escapeHtml(msg.senderName || "Opponent") + ':</span><span>' + escapeHtml(String(msg.text).substring(0, 200)) + '</span>';
+          appendModButtons(div, msg.senderName, false);
+          chatMessagesEl.appendChild(div);
+          chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+        }
+      });
+
+      conn.on("close", () => {
+        p2pConnected = false;
+        updateP2PBadge("Firebase", false);
+      });
+      conn.on("error", () => {
+        p2pConnected = false;
+        updateP2PBadge("Firebase", false);
+      });
+    }
+
+    function maybeStartAdaptivePeerJS(gameId, g) {
+      if (typeof window.Peer === "undefined" || !g || g.status !== "playing") return;
+
+      if (hasLowClock(g)) {
+        if (p2pFallbackTimer) {
+          clearTimeout(p2pFallbackTimer);
+          p2pFallbackTimer = null;
+        }
+        updateP2PBadge("Firebase (<30s)", false);
+        return;
+      }
+
+      if (p2pInitializedForGame !== gameId) {
+        p2pInitializedForGame = gameId;
+        const waitMs = (g.timeControl || 300) < 180 ? 1500 : 3500;
+        updateP2PBadge("P2P (" + (waitMs / 1000) + "s)...", false);
+
+        const peer = new window.Peer();
+        peerInstance = peer;
+
+        p2pFallbackTimer = setTimeout(() => {
+          if (!p2pConnected) {
+            if (peerInstance) {
+              try { peerInstance.destroy(); } catch (_) {}
+              peerInstance = null;
+            }
+            updateP2PBadge("Firebase", false);
+          }
+        }, waitMs);
+
+        peer.on("open", (id) => {
+          if (p2pInitializedForGame !== gameId || !peerInstance) return;
+          const field = myColor === "w" ? "wPeerId" : "bPeerId";
+          db.ref("games/" + gameId).update({ [field]: id });
+        });
+
+        peer.on("connection", (incomingConn) => {
+          setupP2PConnection(incomingConn);
+        });
+
+        peer.on("error", () => {
+          updateP2PBadge("Firebase", false);
+        });
+      }
+
+      if (myColor === "b" && g.wPeerId && peerInstance && !p2pConnected && p2pDialedPeerId !== g.wPeerId) {
+        p2pDialedPeerId = g.wPeerId;
+        const outConn = peerInstance.connect(g.wPeerId, { reliable: true });
+        setupP2PConnection(outConn);
+      }
+    }
+
+    document.getElementById("createGameBtn").onclick = async () => {
+      try {
+        let time = 300;
+        let inc = 0;
+
+        if (timeControlSelect.value === "custom") {
+          const m = Math.max(1, Math.min(180, parseInt(document.getElementById("customMins").value, 10) || 5));
+          const s = Math.max(0, Math.min(60, parseInt(document.getElementById("customInc").value, 10) || 0));
+          time = m * 60;
+          inc = s;
+        } else {
+          const parts = timeControlSelect.value.split("|");
+          time = parseInt(parts[0], 10);
+          inc = parseInt(parts[1], 10) || 0;
+        }
+
+        const pref = document.getElementById("colorPref").value;
+        const hostColor = pref === "random" ? (Math.random() < 0.5 ? "w" : "b") : pref;
+        const uid = getMyId();
+
+        const newGameRef = db.ref("games").push();
+        const gameId = newGameRef.key;
+
+        await newGameRef.set({
+          status: "waiting",
+          fen: new Chess().fen(),
+          timeControl: time,
+          inc: inc,
+          wTime: time,
+          bTime: time,
+          lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
+          lastMove: null,
+          white: hostColor === "w" ? { id: uid, name: getNick() } : null,
+          black: hostColor === "b" ? { id: uid, name: getNick() } : null,
+          winner: null,
+          reason: null
+        });
+
+        const specificLobbyRef = db.ref("lobby/" + gameId);
+        await specificLobbyRef.set({
+          hostId: uid,
+          hostName: getNick(),
+          hostColor: pref,
+          time: time,
+          inc: inc,
+          createdAt: firebase.database.ServerValue.TIMESTAMP
+        });
+        specificLobbyRef.onDisconnect().remove();
+        enterGame(gameId, hostColor);
+      } catch (err) {
+        showError("Could not create game: " + err.message);
+      }
+    };
+
+    async function cancelMyLobbyGame(gameId) {
+      await db.ref("lobby/" + gameId).remove();
+      await db.ref("games/" + gameId).remove();
+      leaveBoardToLobby();
+    }
+
+    async function joinLobbyGame(gameId) {
+      const specificLobbyRef = db.ref("lobby/" + gameId);
+      const tx = await specificLobbyRef.transaction((cur) => (cur === null ? undefined : null));
+      if (!tx.committed) {
+        alert("Someone else just joined that game!");
+        return;
+      }
+      const gameRef = db.ref("games/" + gameId);
+      const uid = getMyId();
+      let assignedColor = "b";
+      await gameRef.transaction((game) => {
+        if (!game || game.status !== "waiting") return game;
+        if (!game.white) {
+          game.white = { id: uid, name: getNick() };
+          assignedColor = "w";
+        } else {
+          game.black = { id: uid, name: getNick() };
+          assignedColor = "b";
+        }
+        game.status = "playing";
+        game.lastMoveAt = firebase.database.ServerValue.TIMESTAMP;
+        return game;
+      });
+      enterGame(gameId, assignedColor);
+    }
+
+    function enterGame(gameId, color) {
+      cleanupPeerSession();
+      currentMode = "play";
+      activeGameId = gameId;
+      myColor = color;
+      selectedSq = null;
+      legalTargets = [];
+      premove = null;
+      timeoutReported = false;
+      tourneyResultReported = false;
+      closePromotionModal();
+      chatMessagesEl.innerHTML = '<div class="chat-msg system">Say hi to your opponent!</div>';
+      lobbyView.classList.add("hidden");
+      gameView.classList.remove("hidden");
+      playSidePanel.classList.remove("hidden");
+      studySidePanel.classList.add("hidden");
+      refreshAllChatPermissionsUI();
+
+      if (activeGameRef) activeGameRef.off();
+      activeGameRef = db.ref("games/" + gameId);
+      activeGameRef.on("value", (snap) => {
+        const g = snap.val();
+        if (!g) {
+          leaveBoardToLobby();
+          return;
+        }
+        currentGameData = g;
+        chess.load(g.fen);
+        if (g.status === "playing") {
+          maybeStartAdaptivePeerJS(gameId, g);
+        }
+        if (g.status === "finished") {
+          cleanupPeerSession();
+          if (g.tournamentId) {
+            recordTournamentGameOutcome(g);
+          }
+        }
+        if (g.status === "playing" && chess.turn() === myColor && premove) {
+          const pm = premove;
+          premove = null;
+          const legal = chess.moves({ verbose: true }).some(m => m.from === pm.from && m.to === pm.to);
+          if (legal) {
+            executeMove(pm.from, pm.to, pm.promotion);
+            return;
+          }
+        }
+        updateGameUI(g);
+      });
+
+      if (activeChatRef) activeChatRef.off();
+      activeChatRef = db.ref("games/" + gameId + "/chat");
+      activeChatRef.on("value", (snap) => {
+        const msgs = snap.val();
+        const uid = getMyId();
+        chatMessagesEl.innerHTML = '<div class="chat-msg system">Say hi to your opponent!</div>';
+        if (msgs) {
+          Object.values(msgs).forEach((m) => {
+            const div = document.createElement("div");
+            div.className = "chat-msg" + (m.senderId === uid ? " me" : "");
+            div.innerHTML = '<span class="sender">' + escapeHtml(m.senderName) + ':</span><span>' + escapeHtml(m.text) + '</span>';
+            appendModButtons(div, m.senderName, false);
+            chatMessagesEl.appendChild(div);
+          });
+        }
+        chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+      });
+
+      if (clockInterval) clearInterval(clockInterval);
+      clockInterval = setInterval(tickClocks, 100);
+    }
+
+    document.getElementById("chatForm").onsubmit = async (e) => {
+      e.preventDefault();
+      if (!isLoggedIn() || getMyGlobalBanUntil() > 0) return;
+      const text = chatInput.value.trim();
+      if (!text || !activeGameId) return;
+      chatInput.value = "";
+      const cleanText = text.substring(0, 200);
+
+      if (p2pConnected && peerConn && peerConn.open) {
+        peerConn.send({ type: "chat", senderName: getNick(), text: cleanText });
+        const div = document.createElement("div");
+        div.className = "chat-msg me";
+        div.innerHTML = '<span class="sender">' + escapeHtml(getNick()) + ':</span><span>' + escapeHtml(cleanText) + '</span>';
+        chatMessagesEl.appendChild(div);
+        chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+        return;
+      }
+
+      await db.ref("games/" + activeGameId + "/chat").push({
+        senderId: getMyId(),
+        senderName: getNick(),
+        text: cleanText,
+        ts: firebase.database.ServerValue.TIMESTAMP
+      });
+    };
+
+    drawBtn.onclick = async () => {
+      if (!currentGameData || currentGameData.status !== "playing") return;
+      const oppColor = myColor === "w" ? "b" : "w";
+      if (currentGameData.drawOffer === oppColor) {
+        if (p2pConnected && peerConn && peerConn.open) {
+          peerConn.send({ type: "draw_accept" });
+        }
+        await db.ref("games/" + activeGameId).update({ fen: chess.fen(), status: "finished", winner: "draw", reason: "Mutual agreement", drawOffer: null });
+      } else if (!currentGameData.drawOffer) {
+        if (p2pConnected && peerConn && peerConn.open) {
+          currentGameData.drawOffer = myColor;
+          peerConn.send({ type: "draw_offer" });
+          updateGameUI(currentGameData);
+        } else {
+          await db.ref("games/" + activeGameId).update({ drawOffer: myColor });
+        }
+      }
+    };
+
+    resignBtn.onclick = async () => {
+      if (!currentGameData || currentGameData.status !== "playing") return;
+      if (p2pConnected && peerConn && peerConn.open) {
+        peerConn.send({ type: "resign" });
+      }
+      await db.ref("games/" + activeGameId).update({
+        fen: chess.fen(),
+        status: "finished",
+        winner: myColor === "w" ? "b" : "w",
+        reason: (myColor === "w" ? "White" : "Black") + " resigned",
+        drawOffer: null
+      });
+    };
+
+    rematchBtn.onclick = async () => {
+      if (!currentGameData || currentGameData.status !== "finished" || currentGameData.tournamentId) return;
+      const oppColor = myColor === "w" ? "b" : "w";
+      if (currentGameData.rematchOffer === oppColor) {
+        const newGameRef = db.ref("games").push();
+        const newId = newGameRef.key;
+        const t = currentGameData.timeControl || 300;
+        const inc = currentGameData.inc || 0;
+        await newGameRef.set({
+          status: "playing",
+          fen: new Chess().fen(),
+          timeControl: t,
+          inc: inc,
+          wTime: t,
+          bTime: t,
+          lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
+          lastMove: null,
+          white: currentGameData.black,
+          black: currentGameData.white,
+          winner: null,
+          reason: null
+        });
+        await db.ref("games/" + activeGameId).update({ nextGameId: newId });
+      } else if (!currentGameData.rematchOffer) {
+        await db.ref("games/" + activeGameId).update({ rematchOffer: myColor });
+      }
+    };
+
+    backToTourneyBtn.onclick = () => {
+      const tId = currentGameData?.tournamentId || activeTourneyId;
+      leaveBoardToLobby();
+      if (tId) {
+        switchMainTab("tourney");
+        enterTournamentRoom(tId);
+      }
+    };
+
+    document.getElementById("backToLobbyBtn").onclick = async () => {
+      if (currentGameData && currentGameData.status === "waiting" && activeGameId) {
+        await cancelMyLobbyGame(activeGameId);
+      } else {
+        leaveBoardToLobby();
+      }
+    };
+
+    function updateGameUI(g) {
+      if (g.nextGameId) {
+        enterGame(g.nextGameId, myColor === "w" ? "b" : "w");
+        return;
+      }
+      const topColor = myColor === "w" ? "b" : "w";
+      const isPlaying = g.status === "playing";
+      const isFinished = g.status === "finished";
+      const isTourneyGame = Boolean(g.tournamentId);
+
+      gameTourneyBadge.classList.toggle("hidden", !isTourneyGame);
+      drawBtn.classList.toggle("hidden", !isPlaying);
+      resignBtn.classList.toggle("hidden", !isPlaying);
+      rematchBtn.classList.toggle("hidden", !isFinished || isTourneyGame);
+      backToTourneyBtn.classList.toggle("hidden", !isFinished || !isTourneyGame);
+
+      if (isPlaying) {
+        if (g.drawOffer === topColor) {
+          drawBtn.textContent = "Accept Draw?";
+          drawBtn.style.background = "#629924";
+        } else if (g.drawOffer === myColor) {
+          drawBtn.textContent = "Draw Offered";
+          drawBtn.style.background = "#3c3934";
+        } else {
+          drawBtn.textContent = "Offer Draw";
+          drawBtn.style.background = "#3c3934";
+        }
+      }
+      if (isFinished && !isTourneyGame) {
+        premove = null;
+        rematchBtn.textContent = g.rematchOffer === topColor ? "Accept Rematch!" : (g.rematchOffer === myColor ? "Rematch Sent..." : "Rematch");
+      }
+      document.getElementById("topPlayerName").textContent = (topColor === "w" ? g.white?.name : g.black?.name) || "Waiting for opponent...";
+      document.getElementById("bottomPlayerName").textContent = (myColor === "w" ? g.white?.name : g.black?.name) || getNick();
+      if (g.status === "waiting") gameStatusEl.textContent = "Waiting for opponent to accept or join...";
+      else if (isPlaying) {
+        if (premove) {
+          gameStatusEl.textContent = "Premove queued: " + premove.from + " → " + premove.to + " (Right-click to cancel)";
+        } else {
+          gameStatusEl.textContent = (chess.turn() === myColor ? "Your turn" : "Opponent's turn") + (chess.in_check() ? " — CHECK!" : "");
+        }
+      } else if (isFinished) {
+        gameStatusEl.textContent = "Game Over: " + (g.winner === "draw" ? "Draw" : (g.winner === "w" ? "White wins" : "Black wins")) + " (" + g.reason + ")";
+      }
+      renderBoard(g.lastMove, myColor);
+      tickClocks();
+    }
     // ==========================================
     // 3. MULTI-CHAPTER & COLLABORATIVE STUDY HANDLERS
     // ==========================================
