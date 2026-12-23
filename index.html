@@ -202,14 +202,13 @@
 <header>
   <h1>&#9816; Clean Chess</h1>
   <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-    <input type="text" id="playerName" placeholder="Guest Nickname" maxlength="18" style="padding:6px 10px; font-size:0.86rem; width:145px;" />
+    <span id="guestUserBadge" class="badge">Anonymous</span>
     <span id="loggedUserBadge" class="badge hidden" style="background:#2d5a1e;"></span>
     <button id="openAuthModalBtn" class="secondary" style="padding:6px 12px; font-size:0.85rem;">Login / Register</button>
     <button id="logoutBtn" class="secondary hidden" style="padding:6px 12px; font-size:0.85rem;">Logout</button>
     <span id="connectionStatus" class="badge">Connecting...</span>
   </div>
 </header>
-
 <!-- OPTIONAL LOGIN / REGISTER MODAL -->
 <div id="authModal" class="modal-backdrop hidden">
   <div class="modal-card">
@@ -594,7 +593,7 @@
       }];
     }
 
-    const nameInput = document.getElementById("playerName");
+    const guestUserBadge = document.getElementById("guestUserBadge");
     const loggedUserBadge = document.getElementById("loggedUserBadge");
     const openAuthModalBtn = document.getElementById("openAuthModalBtn");
     const logoutBtn = document.getElementById("logoutBtn");
@@ -616,12 +615,8 @@
     let activePeerKey = null;
     let activePeerName = "";
 
-    nameInput.value = localStorage.getItem("chess_nick") || ("Guest_" + Math.floor(100 + Math.random() * 900));
-    nameInput.addEventListener("change", () => {
-      if (!loggedInUser) localStorage.setItem("chess_nick", nameInput.value.trim() || "Guest");
-    });
-
-    const getNick = () => loggedInUser ? loggedInUser : (nameInput.value.trim() || "Guest").substring(0, 18);
+    localStorage.removeItem("chess_nick");
+    const getNick = () => loggedInUser ? loggedInUser : "Anonymous";
 
     function openAuthModal(customSubtext) {
       authErrorMsg.classList.add("hidden");
@@ -634,7 +629,7 @@
 
     function refreshAuthUI() {
       if (loggedInUser) {
-        nameInput.classList.add("hidden");
+        guestUserBadge.classList.add("hidden");
         loggedUserBadge.textContent = "Account: " + loggedInUser;
         loggedUserBadge.classList.remove("hidden");
         openAuthModalBtn.classList.add("hidden");
@@ -647,7 +642,7 @@
 
         attachInboxListener();
       } else {
-        nameInput.classList.remove("hidden");
+        guestUserBadge.classList.remove("hidden");
         loggedUserBadge.classList.add("hidden");
         openAuthModalBtn.classList.remove("hidden");
         logoutBtn.classList.add("hidden");
@@ -703,6 +698,11 @@
       const validUserRegex = new RegExp("^[a-zA-Z0-9_]{3,18}$");
       if (!validUserRegex.test(rawUser)) {
         authErrorMsg.textContent = "Username must be 3–18 characters (letters, numbers, or _).";
+        authErrorMsg.classList.remove("hidden");
+        return;
+      }
+      if (rawUser.toLowerCase() === "anonymous") {
+        authErrorMsg.textContent = '"Anonymous" is reserved for guests. Please choose another username.';
         authErrorMsg.classList.remove("hidden");
         return;
       }
@@ -1163,7 +1163,6 @@
       bq: '<svg class="piece-svg" viewBox="0 0 45 45"><g fill-rule="evenodd" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g fill="#000000" stroke="none"><circle cx="6" cy="12" r="2.75"/><circle cx="14" cy="9" r="2.75"/><circle cx="22.5" cy="8" r="2.75"/><circle cx="31" cy="9" r="2.75"/><circle cx="39" cy="12" r="2.75"/></g><path d="M 9,26 C 17.5,24.5 30,24.5 36,26 L 38.5,13.5 L 31,25 L 30.7,10.9 L 25.5,24.5 L 22.5,10 L 19.5,24.5 L 14.3,10.9 L 14,25 L 6.5,13.5 L 9,26 z" fill="#000000" stroke-linecap="butt"/><path d="M 9,26 C 9,28 10.5,28 11.5,30 C 12.5,31.5 12.5,31 12,33.5 C 10.5,34.5 10.5,36 10.5,36 C 9,37.5 11,38.5 11,38.5 C 17.5,39.5 27.5,39.5 34,38.5 C 34,38.5 35.5,37.5 34,36 C 34,36 34.5,34.5 33,33.5 C 32.5,31 32.5,31.5 33.5,30 C 34.5,28 36,28 36,26 C 27.5,24.5 17.5,24.5 9,26 z" fill="#000000" stroke-linecap="butt"/><path d="M 11,38.5 A 35,35 1 0 0 34,38.5" fill="none" stroke-linecap="butt"/><path d="M 11,29 A 35,35 1 0 1 34,29" fill="none" stroke="#ffffff"/><path d="M 12.5,31.5 L 32.5,31.5" fill="none" stroke="#ffffff"/><path d="M 11.5,34.5 A 35,35 1 0 0 33.5,34.5" fill="none" stroke="#ffffff"/><path d="M 10.5,37.5 A 35,35 1 0 0 34.5,37.5" fill="none" stroke="#ffffff"/></g></svg>',
       bk: '<svg class="piece-svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 22.5,11.63 L 22.5,6" stroke-linejoin="miter"/><path d="M 22.5,25 C 22.5,25 27,17.5 25.5,14.5 C 25.5,14.5 24.5,12 22.5,12 C 20.5,12 19.5,14.5 19.5,14.5 C 18,17.5 22.5,25 22.5,25" fill="#000000" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M 11.5,37 C 17,40.5 27,40.5 32.5,37 L 32.5,30 C 32.5,30 41.5,25.5 38.5,19.5 C 34.5,13 25,16 22.5,23.5 L 22.5,27 L 22.5,23.5 C 19,16 9.5,13 6.5,19.5 C 3.5,25.5 11.5,29.5 11.5,29.5 L 11.5,37 z" fill="#000000"/><path d="M 20,8 L 25,8" stroke-linejoin="miter"/><path d="M 32,29.5 C 32,29.5 40.5,25.5 38.03,19.85 C 34.15,14 25,18 22.5,24.5 L 22.51,26.6 L 22.5,24.5 C 20,18 9.906,14 6.997,19.85 C 4.5,25.5 11.85,28.85 11.85,28.85" stroke="#ffffff"/><path d="M 11.5,30 C 17,27 27,27 32.5,30 M 11.5,33.5 C 17,30.5 27,30.5 32.5,33.5 M 11.5,37 C 17,34 27,34 32.5,37" stroke="#ffffff"/></g></svg>'
     };
-
     // ==========================================
     // 1. LIVE LOBBIES (PLAY + STUDY)
     // ==========================================
@@ -1292,207 +1291,219 @@
           hostId: uid,
           hostName: getNick(),
           hostColor: pref,
-  time: time,
-  inc: inc,
-  createdAt: firebase.database.ServerValue.TIMESTAMP
-});
-specificLobbyRef.onDisconnect().remove();
-enterGame(gameId, hostColor);
-} catch (err) {
-showError("Could not create game: " + err.message);
-}
-};
-async function cancelMyLobbyGame(gameId) {
-await db.ref("lobby/" + gameId).remove();
-await db.ref("games/" + gameId).remove();
-leaveBoardToLobby();
-}
-async function joinLobbyGame(gameId) {
-const specificLobbyRef = db.ref("lobby/" + gameId);
-const tx = await specificLobbyRef.transaction((cur) => (cur === null ? undefined : null));
-if (!tx.committed) {
-alert("Someone else just joined that game!");
-return;
-}
-const gameRef = db.ref("games/" + gameId);
-const uid = getMyId();
-let assignedColor = "b";
-await gameRef.transaction((game) => {
-if (!game || game.status !== "waiting") return game;
-if (!game.white) {
-game.white = { id: uid, name: getNick() };
-assignedColor = "w";
-} else {
-game.black = { id: uid, name: getNick() };
-assignedColor = "b";
-}
-game.status = "playing";
-game.lastMoveAt = firebase.database.ServerValue.TIMESTAMP;
-return game;
-});
-enterGame(gameId, assignedColor);
-}
-function enterGame(gameId, color) {
-currentMode = "play";
-activeGameId = gameId;
-myColor = color;
-selectedSq = null;
-legalTargets = [];
-premove = null;
-timeoutReported = false;
-closePromotionModal();
-chatMessagesEl.innerHTML = '<div class="chat-msg system">Say hi to your opponent!</div>';
-lobbyView.classList.add("hidden");
-gameView.classList.remove("hidden");
-playSidePanel.classList.remove("hidden");
-studySidePanel.classList.add("hidden");
-if (activeGameRef) activeGameRef.off();
-activeGameRef = db.ref("games/" + gameId);
-activeGameRef.on("value", (snap) => {
-const g = snap.val();
-if (!g) {
-leaveBoardToLobby();
-return;
-}
-currentGameData = g;
-chess.load(g.fen);
-if (g.status === "playing" && chess.turn() === myColor && premove) {
-  const pm = premove;
-  premove = null;
-  const legal = chess.moves({ verbose: true }).some(m => m.from === pm.from && m.to === pm.to);
-  if (legal) {
-    executeMove(pm.from, pm.to, pm.promotion);
-    return;
-  }
-}
+          time: time,
+          inc: inc,
+          createdAt: firebase.database.ServerValue.TIMESTAMP
+        });
+        specificLobbyRef.onDisconnect().remove();
+        enterGame(gameId, hostColor);
+      } catch (err) {
+        showError("Could not create game: " + err.message);
+      }
+    };
 
-updateGameUI(g);
-});
-if (activeChatRef) activeChatRef.off();
-activeChatRef = db.ref("games/" + gameId + "/chat");
-activeChatRef.on("value", (snap) => {
-const msgs = snap.val();
-const uid = getMyId();
-chatMessagesEl.innerHTML = '<div class="chat-msg system">Say hi to your opponent!</div>';
-if (msgs) {
-Object.values(msgs).forEach((m) => {
-const div = document.createElement("div");
-div.className = "chat-msg" + (m.senderId === uid ? " me" : "");
-div.innerHTML = '<span class="sender">' + escapeHtml(m.senderName) + ':</span><span>' + escapeHtml(m.text) + '</span>';
-chatMessagesEl.appendChild(div);
-});
-}
-chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
-});
-if (clockInterval) clearInterval(clockInterval);
-clockInterval = setInterval(tickClocks, 100);
-}
-document.getElementById("chatForm").onsubmit = async (e) => {
-e.preventDefault();
-const text = chatInput.value.trim();
-if (!text || !activeGameId) return;
-chatInput.value = "";
-await db.ref("games/" + activeGameId + "/chat").push({
-senderId: getMyId(),
-senderName: getNick(),
-text: text.substring(0, 200),
-ts: firebase.database.ServerValue.TIMESTAMP
-});
-};
-drawBtn.onclick = async () => {
-if (!currentGameData || currentGameData.status !== "playing") return;
-const oppColor = myColor === "w" ? "b" : "w";
-if (currentGameData.drawOffer === oppColor) {
-await db.ref("games/" + activeGameId).update({ status: "finished", winner: "draw", reason: "Mutual agreement", drawOffer: null });
-} else if (!currentGameData.drawOffer) {
-await db.ref("games/" + activeGameId).update({ drawOffer: myColor });
-}
-};
-resignBtn.onclick = async () => {
-if (!currentGameData || currentGameData.status !== "playing") return;
-await db.ref("games/" + activeGameId).update({
-status: "finished",
-winner: myColor === "w" ? "b" : "w",
-reason: (myColor === "w" ? "White" : "Black") + " resigned",
-drawOffer: null
-});
-};
-rematchBtn.onclick = async () => {
-if (!currentGameData || currentGameData.status !== "finished") return;
-const oppColor = myColor === "w" ? "b" : "w";
-if (currentGameData.rematchOffer === oppColor) {
-const newGameRef = db.ref("games").push();
-const newId = newGameRef.key;
-const t = currentGameData.timeControl || 300;
-const inc = currentGameData.inc || 0;
-await newGameRef.set({
-status: "playing",
-fen: new Chess().fen(),
-timeControl: t,
-inc: inc,
-wTime: t,
-bTime: t,
-lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
-lastMove: null,
-white: currentGameData.black,
-black: currentGameData.white,
-winner: null,
-reason: null
-});
-await db.ref("games/" + activeGameId).update({ nextGameId: newId });
-} else if (!currentGameData.rematchOffer) {
-await db.ref("games/" + activeGameId).update({ rematchOffer: myColor });
-}
-};
-document.getElementById("backToLobbyBtn").onclick = async () => {
-if (currentGameData && currentGameData.status === "waiting" && activeGameId) {
-await cancelMyLobbyGame(activeGameId);
-} else {
-leaveBoardToLobby();
-}
-};
-function updateGameUI(g) {
-if (g.nextGameId) {
-enterGame(g.nextGameId, myColor === "w" ? "b" : "w");
-return;
-}
-const topColor = myColor === "w" ? "b" : "w";
-const isPlaying = g.status === "playing";
-const isFinished = g.status === "finished";
-drawBtn.classList.toggle("hidden", !isPlaying);
-resignBtn.classList.toggle("hidden", !isPlaying);
-rematchBtn.classList.toggle("hidden", !isFinished);
-if (isPlaying) {
-if (g.drawOffer === topColor) {
-drawBtn.textContent = "Accept Draw?";
-drawBtn.style.background = "#629924";
-} else if (g.drawOffer === myColor) {
-drawBtn.textContent = "Draw Offered";
-drawBtn.style.background = "#3c3934";
-} else {
-drawBtn.textContent = "Offer Draw";
-drawBtn.style.background = "#3c3934";
-}
-}
-if (isFinished) {
-premove = null;
-rematchBtn.textContent = g.rematchOffer === topColor ? "Accept Rematch!" : (g.rematchOffer === myColor ? "Rematch Sent..." : "Rematch");
-}
-document.getElementById("topPlayerName").textContent = (topColor === "w" ? g.white?.name : g.black?.name) || "Waiting for opponent...";
-document.getElementById("bottomPlayerName").textContent = (myColor === "w" ? g.white?.name : g.black?.name) || getNick();
-if (g.status === "waiting") gameStatusEl.textContent = "Waiting for opponent to accept or join...";
-else if (isPlaying) {
-if (premove) {
-gameStatusEl.textContent = "Premove queued: " + premove.from + " → " + premove.to + " (Right-click to cancel)";
-} else {
-gameStatusEl.textContent = (chess.turn() === myColor ? "Your turn" : "Opponent's turn") + (chess.in_check() ? " — CHECK!" : "");
-}
-} else if (isFinished) {
-gameStatusEl.textContent = "Game Over: " + (g.winner === "draw" ? "Draw" : (g.winner === "w" ? "White wins" : "Black wins")) + " (" + g.reason + ")";
-}
-renderBoard(g.lastMove, myColor);
-tickClocks();
-}
+    async function cancelMyLobbyGame(gameId) {
+      await db.ref("lobby/" + gameId).remove();
+      await db.ref("games/" + gameId).remove();
+      leaveBoardToLobby();
+    }
+
+    async function joinLobbyGame(gameId) {
+      const specificLobbyRef = db.ref("lobby/" + gameId);
+      const tx = await specificLobbyRef.transaction((cur) => (cur === null ? undefined : null));
+      if (!tx.committed) {
+        alert("Someone else just joined that game!");
+        return;
+      }
+      const gameRef = db.ref("games/" + gameId);
+      const uid = getMyId();
+      let assignedColor = "b";
+      await gameRef.transaction((game) => {
+        if (!game || game.status !== "waiting") return game;
+        if (!game.white) {
+          game.white = { id: uid, name: getNick() };
+          assignedColor = "w";
+        } else {
+          game.black = { id: uid, name: getNick() };
+          assignedColor = "b";
+        }
+        game.status = "playing";
+        game.lastMoveAt = firebase.database.ServerValue.TIMESTAMP;
+        return game;
+      });
+      enterGame(gameId, assignedColor);
+    }
+
+    function enterGame(gameId, color) {
+      currentMode = "play";
+      activeGameId = gameId;
+      myColor = color;
+      selectedSq = null;
+      legalTargets = [];
+      premove = null;
+      timeoutReported = false;
+      closePromotionModal();
+      chatMessagesEl.innerHTML = '<div class="chat-msg system">Say hi to your opponent!</div>';
+      lobbyView.classList.add("hidden");
+      gameView.classList.remove("hidden");
+      playSidePanel.classList.remove("hidden");
+      studySidePanel.classList.add("hidden");
+
+      if (activeGameRef) activeGameRef.off();
+      activeGameRef = db.ref("games/" + gameId);
+      activeGameRef.on("value", (snap) => {
+        const g = snap.val();
+        if (!g) {
+          leaveBoardToLobby();
+          return;
+        }
+        currentGameData = g;
+        chess.load(g.fen);
+        if (g.status === "playing" && chess.turn() === myColor && premove) {
+          const pm = premove;
+          premove = null;
+          const legal = chess.moves({ verbose: true }).some(m => m.from === pm.from && m.to === pm.to);
+          if (legal) {
+            executeMove(pm.from, pm.to, pm.promotion);
+            return;
+          }
+        }
+        updateGameUI(g);
+      });
+
+      if (activeChatRef) activeChatRef.off();
+      activeChatRef = db.ref("games/" + gameId + "/chat");
+      activeChatRef.on("value", (snap) => {
+        const msgs = snap.val();
+        const uid = getMyId();
+        chatMessagesEl.innerHTML = '<div class="chat-msg system">Say hi to your opponent!</div>';
+        if (msgs) {
+          Object.values(msgs).forEach((m) => {
+            const div = document.createElement("div");
+            div.className = "chat-msg" + (m.senderId === uid ? " me" : "");
+            div.innerHTML = '<span class="sender">' + escapeHtml(m.senderName) + ':</span><span>' + escapeHtml(m.text) + '</span>';
+            chatMessagesEl.appendChild(div);
+          });
+        }
+        chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+      });
+
+      if (clockInterval) clearInterval(clockInterval);
+      clockInterval = setInterval(tickClocks, 100);
+    }
+
+    document.getElementById("chatForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const text = chatInput.value.trim();
+      if (!text || !activeGameId) return;
+      chatInput.value = "";
+      await db.ref("games/" + activeGameId + "/chat").push({
+        senderId: getMyId(),
+        senderName: getNick(),
+        text: text.substring(0, 200),
+        ts: firebase.database.ServerValue.TIMESTAMP
+      });
+    };
+
+    drawBtn.onclick = async () => {
+      if (!currentGameData || currentGameData.status !== "playing") return;
+      const oppColor = myColor === "w" ? "b" : "w";
+      if (currentGameData.drawOffer === oppColor) {
+        await db.ref("games/" + activeGameId).update({ status: "finished", winner: "draw", reason: "Mutual agreement", drawOffer: null });
+      } else if (!currentGameData.drawOffer) {
+        await db.ref("games/" + activeGameId).update({ drawOffer: myColor });
+      }
+    };
+
+    resignBtn.onclick = async () => {
+      if (!currentGameData || currentGameData.status !== "playing") return;
+      await db.ref("games/" + activeGameId).update({
+        status: "finished",
+        winner: myColor === "w" ? "b" : "w",
+        reason: (myColor === "w" ? "White" : "Black") + " resigned",
+        drawOffer: null
+      });
+    };
+
+    rematchBtn.onclick = async () => {
+      if (!currentGameData || currentGameData.status !== "finished") return;
+      const oppColor = myColor === "w" ? "b" : "w";
+      if (currentGameData.rematchOffer === oppColor) {
+        const newGameRef = db.ref("games").push();
+        const newId = newGameRef.key;
+        const t = currentGameData.timeControl || 300;
+        const inc = currentGameData.inc || 0;
+        await newGameRef.set({
+          status: "playing",
+          fen: new Chess().fen(),
+          timeControl: t,
+          inc: inc,
+          wTime: t,
+          bTime: t,
+          lastMoveAt: firebase.database.ServerValue.TIMESTAMP,
+          lastMove: null,
+          white: currentGameData.black,
+          black: currentGameData.white,
+          winner: null,
+          reason: null
+        });
+        await db.ref("games/" + activeGameId).update({ nextGameId: newId });
+      } else if (!currentGameData.rematchOffer) {
+        await db.ref("games/" + activeGameId).update({ rematchOffer: myColor });
+      }
+    };
+
+    document.getElementById("backToLobbyBtn").onclick = async () => {
+      if (currentGameData && currentGameData.status === "waiting" && activeGameId) {
+        await cancelMyLobbyGame(activeGameId);
+      } else {
+        leaveBoardToLobby();
+      }
+    };
+
+    function updateGameUI(g) {
+      if (g.nextGameId) {
+        enterGame(g.nextGameId, myColor === "w" ? "b" : "w");
+        return;
+      }
+      const topColor = myColor === "w" ? "b" : "w";
+      const isPlaying = g.status === "playing";
+      const isFinished = g.status === "finished";
+      drawBtn.classList.toggle("hidden", !isPlaying);
+      resignBtn.classList.toggle("hidden", !isPlaying);
+      rematchBtn.classList.toggle("hidden", !isFinished);
+      if (isPlaying) {
+        if (g.drawOffer === topColor) {
+          drawBtn.textContent = "Accept Draw?";
+          drawBtn.style.background = "#629924";
+        } else if (g.drawOffer === myColor) {
+          drawBtn.textContent = "Draw Offered";
+          drawBtn.style.background = "#3c3934";
+        } else {
+          drawBtn.textContent = "Offer Draw";
+          drawBtn.style.background = "#3c3934";
+        }
+      }
+      if (isFinished) {
+        premove = null;
+        rematchBtn.textContent = g.rematchOffer === topColor ? "Accept Rematch!" : (g.rematchOffer === myColor ? "Rematch Sent..." : "Rematch");
+      }
+      document.getElementById("topPlayerName").textContent = (topColor === "w" ? g.white?.name : g.black?.name) || "Waiting for opponent...";
+      document.getElementById("bottomPlayerName").textContent = (myColor === "w" ? g.white?.name : g.black?.name) || getNick();
+      if (g.status === "waiting") gameStatusEl.textContent = "Waiting for opponent to accept or join...";
+      else if (isPlaying) {
+        if (premove) {
+          gameStatusEl.textContent = "Premove queued: " + premove.from + " → " + premove.to + " (Right-click to cancel)";
+        } else {
+          gameStatusEl.textContent = (chess.turn() === myColor ? "Your turn" : "Opponent's turn") + (chess.in_check() ? " — CHECK!" : "");
+        }
+      } else if (isFinished) {
+        gameStatusEl.textContent = "Game Over: " + (g.winner === "draw" ? "Draw" : (g.winner === "w" ? "White wins" : "Black wins")) + " (" + g.reason + ")";
+      }
+      renderBoard(g.lastMove, myColor);
+      tickClocks();
+    }
+
     // ==========================================
     // 3. MULTI-CHAPTER LIVE STUDY HANDLERS
     // ==========================================
