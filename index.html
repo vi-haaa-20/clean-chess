@@ -154,7 +154,6 @@
     </div>
   </div>
 </div>
-
 <div id="profileModal" class="modal-backdrop hidden">
   <div class="modal-card" style="max-width:490px;">
     <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -207,6 +206,7 @@
   <div id="lobbyView">
     <div class="mode-tabs">
       <button id="tabPlayBtn" class="tab-btn active">&#9876; Play Lobby</button>
+      <button id="tabPuzzlesBtn" class="tab-btn">&#129513; Puzzles</button>
       <button id="tabStudyBtn" class="tab-btn">&#128214; Live Studies</button>
       <button id="tabTourneyBtn" class="tab-btn">&#127942; Tournaments</button>
       <button id="tabInboxBtn" class="tab-btn">&#9993; Inbox<span id="inboxUnreadBadge" class="unread-pill hidden">0</span></button>
@@ -248,6 +248,52 @@
         </table>
       </div>
     </div>
+    <div id="puzzlesTabSection" class="hidden">
+      <div class="card">
+        <div class="controls-row">
+          <select id="puzzleThemeSelect" title="Tactical Theme">
+            <option value="">All Themes</option>
+            <option value="mateIn1">Mate in 1</option>
+            <option value="mateIn2">Mate in 2</option>
+            <option value="fork">Fork</option>
+            <option value="pin">Pin</option>
+            <option value="skewer">Skewer</option>
+            <option value="discoveredAttack">Discovered Attack</option>
+            <option value="backRankMate">Back Rank Mate</option>
+            <option value="sacrifice">Sacrifice</option>
+            <option value="endgame">Endgame</option>
+          </select>
+          <input type="number" id="puzzleMinRating" placeholder="Min Rating (e.g. 800)" min="400" max="3000" style="width:165px;" />
+          <input type="number" id="puzzleMaxRating" placeholder="Max Rating (e.g. 2200)" min="400" max="3000" style="width:165px;" />
+          <button id="loadPuzzleBtn">&#9889; Load Puzzle</button>
+        </div>
+      </div>
+
+      <div class="game-layout">
+        <div class="board-wrap">
+          <div id="puzzleBoard" class="board"></div>
+          <div id="puzzlePromoOverlay" class="promo-overlay hidden"><div id="puzzlePromoBox" class="promo-box"></div></div>
+        </div>
+
+        <div class="side-panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+            <strong id="puzzleIdTitle" style="color:var(--text-bright); font-size:1rem;">Tactical Puzzle</strong>
+            <span id="puzzleRatingBadge" class="rating-tag hidden">1500</span>
+          </div>
+          <div id="puzzleStatusBox" class="status-box">Click <b>Load Puzzle</b> to fetch a tactic from Cloudflare D1!</div>
+          <div id="puzzleThemesWrap" style="display:flex; flex-wrap:wrap; gap:5px;"></div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="puzzleHintBtn" class="secondary" style="flex:1;" disabled>Hint</button>
+            <button id="puzzleSolutionBtn" class="secondary" style="flex:1;" disabled>Show Move</button>
+            <button id="puzzleNextBtn" style="flex:1;">Next Puzzle</button>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button id="puzzleFlipBtn" class="secondary" style="flex:1;">&#8645; Flip Board</button>
+            <button id="puzzleRetryBtn" class="secondary" style="flex:1;" disabled>Retry</button>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <div id="studyTabSection" class="hidden">
       <div class="card">
@@ -273,7 +319,6 @@
         </table>
       </div>
     </div>
-
     <div id="tourneyTabSection" class="hidden">
       <div id="tourneyListSubView">
         <div class="card">
@@ -407,7 +452,6 @@
       </div>
     </div>
   </div>
-
   <div id="gameView" class="hidden">
     <div class="game-layout">
       <div class="board-wrap">
@@ -589,7 +633,6 @@
     const db = firebase.database();
 
     const APP_CREATOR_USER = "vi_haa_20";
-
     let serverTimeOffset = 0;
     db.ref(".info/serverTimeOffset").on("value", (snap) => {
       serverTimeOffset = snap.val() || 0;
@@ -800,7 +843,6 @@
       const q = document.getElementById("profileSearchInput").value.trim();
       if (q) loadUserProfileCard(q);
     };
-
     // ==========================================
     // MODERATION & CHAT PERMISSIONS
     // ==========================================
@@ -987,7 +1029,6 @@
         tourneyChatLock.classList.add("hidden");
       }
     }
-
     async function ensurePassHash() {
       if (!loggedInUser) return "";
       let pHash = storedPassHash;
@@ -1248,10 +1289,12 @@
     const lobbyView = document.getElementById("lobbyView");
     const gameView = document.getElementById("gameView");
     const playTabSection = document.getElementById("playTabSection");
+    const puzzlesTabSection = document.getElementById("puzzlesTabSection");
     const studyTabSection = document.getElementById("studyTabSection");
     const tourneyTabSection = document.getElementById("tourneyTabSection");
     const inboxTabSection = document.getElementById("inboxTabSection");
     const tabPlayBtn = document.getElementById("tabPlayBtn");
+    const tabPuzzlesBtn = document.getElementById("tabPuzzlesBtn");
     const tabStudyBtn = document.getElementById("tabStudyBtn");
     const tabTourneyBtn = document.getElementById("tabTourneyBtn");
     const tabInboxBtn = document.getElementById("tabInboxBtn");
@@ -1337,17 +1380,21 @@
 
     function switchMainTab(tabName) {
       tabPlayBtn.classList.toggle("active", tabName === "play");
+      tabPuzzlesBtn.classList.toggle("active", tabName === "puzzles");
       tabStudyBtn.classList.toggle("active", tabName === "study");
       tabTourneyBtn.classList.toggle("active", tabName === "tourney");
       tabInboxBtn.classList.toggle("active", tabName === "inbox");
       playTabSection.classList.toggle("hidden", tabName !== "play");
+      puzzlesTabSection.classList.toggle("hidden", tabName !== "puzzles");
       studyTabSection.classList.toggle("hidden", tabName !== "study");
       tourneyTabSection.classList.toggle("hidden", tabName !== "tourney");
       inboxTabSection.classList.toggle("hidden", tabName !== "inbox");
+      if (tabName === "puzzles" && !puzzleState.currentPuzzle) loadNextPuzzle();
       if (tabName === "inbox" && activePeerKey && isLoggedIn()) markThreadRead(activePeerKey);
     }
 
     tabPlayBtn.onclick = () => switchMainTab("play");
+    tabPuzzlesBtn.onclick = () => switchMainTab("puzzles");
     tabStudyBtn.onclick = () => switchMainTab("study");
     tabTourneyBtn.onclick = () => switchMainTab("tourney");
     tabInboxBtn.onclick = () => switchMainTab("inbox");
@@ -1377,7 +1424,6 @@
       if (!loggedInUser || !peerKey) return;
       db.ref("inbox/" + loggedInUser.toLowerCase() + "/" + peerKey).update({ unread: false });
     }
-
     function refreshDmStudyDropdown() {
       const sel = document.getElementById("dmStudySelect");
       if (!sel) return;
@@ -1661,8 +1707,7 @@
       bq: '<svg class="piece-svg" viewBox="0 0 45 45"><g fill-rule="evenodd" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g fill="#000000" stroke="none"><circle cx="6" cy="12" r="2.75"/><circle cx="14" cy="9" r="2.75"/><circle cx="22.5" cy="8" r="2.75"/><circle cx="31" cy="9" r="2.75"/><circle cx="39" cy="12" r="2.75"/></g><path d="M 9,26 C 17.5,24.5 30,24.5 36,26 L 38.5,13.5 L 31,25 L 30.7,10.9 L 25.5,24.5 L 22.5,10 L 19.5,24.5 L 14.3,10.9 L 14,25 L 6.5,13.5 L 9,26 z" fill="#000000" stroke-linecap="butt"/><path d="M 9,26 C 9,28 10.5,28 11.5,30 C 12.5,31.5 12.5,31 12,33.5 C 10.5,34.5 10.5,36 10.5,36 C 9,37.5 11,38.5 11,38.5 C 17.5,39.5 27.5,39.5 34,38.5 C 34,38.5 35.5,37.5 34,36 C 34,36 34.5,34.5 33,33.5 C 32.5,31 32.5,31.5 33.5,30 C 34.5,28 36,28 36,26 C 27.5,24.5 17.5,24.5 9,26 z" fill="#000000" stroke-linecap="butt"/><path d="M 11,38.5 A 35,35 1 0 0 34,38.5" fill="none" stroke-linecap="butt"/><path d="M 11,29 A 35,35 1 0 1 34,29" fill="none" stroke="#ffffff"/><path d="M 12.5,31.5 L 32.5,31.5" fill="none" stroke="#ffffff"/><path d="M 11.5,34.5 A 35,35 1 0 0 33.5,34.5" fill="none" stroke="#ffffff"/><path d="M 10.5,37.5 A 35,35 1 0 0 34.5,37.5" fill="none" stroke="#ffffff"/></g></svg>',
       bk: '<svg class="piece-svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 22.5,11.63 L 22.5,6" stroke-linejoin="miter"/><path d="M 22.5,25 C 22.5,25 27,17.5 25.5,14.5 C 25.5,14.5 24.5,12 22.5,12 C 20.5,12 19.5,14.5 19.5,14.5 C 18,17.5 22.5,25 22.5,25" fill="#000000" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M 11.5,37 C 17,40.5 27,40.5 32.5,37 L 32.5,30 C 32.5,30 41.5,25.5 38.5,19.5 C 34.5,13 25,16 22.5,23.5 L 22.5,27 L 22.5,23.5 C 19,16 9.5,13 6.5,19.5 C 3.5,25.5 11.5,29.5 11.5,29.5 L 11.5,37 z" fill="#000000"/><path d="M 20,8 L 25,8" stroke-linejoin="miter"/><path d="M 32,29.5 C 32,29.5 40.5,25.5 38.03,19.85 C 34.15,14 25,18 22.5,24.5 L 22.51,26.6 L 22.5,24.5 C 20,18 9.906,14 6.997,19.85 C 4.5,25.5 11.85,28.85 11.85,28.85" stroke="#ffffff"/><path d="M 11.5,30 C 17,27 27,27 32.5,30 M 11.5,33.5 C 17,30.5 27,30.5 32.5,33.5 M 11.5,37 C 17,34 27,34 32.5,37" stroke="#ffffff"/></g></svg>'
     };
-
-    function renderLobbyTable(data) {
+        function renderLobbyTable(data) {
       const entries = Object.entries(data || {});
       lobbyTableBody.innerHTML = "";
       if (entries.length === 0) {
@@ -1907,7 +1952,7 @@
       }
 
       const standingsBody = document.getElementById("tourneyStandingsBody");
-            const sortedPlayers = Object.entries(t.players || {}).sort((a, b) => {
+      const sortedPlayers = Object.entries(t.players || {}).sort((a, b) => {
         if ((b[1].score || 0) !== (a[1].score || 0)) return (b[1].score || 0) - (a[1].score || 0);
         return (b[1].wins || 0) - (a[1].wins || 0);
       });
@@ -2082,14 +2127,13 @@
           p.score = (p.score || 0) + pts;
           p.streak = prevStreak + 1;
         } else {
-          p.losses = (p.losses || 0) + 1;
+ p.losses = (p.losses || 0) + 1;
           p.streak = 0;
         }
         return p;
       });
     }
-
-    async function recordGlicko2Outcome(g) {
+        async function recordGlicko2Outcome(g) {
       if (!isLoggedIn() || !loggedInUser || !g || g.status !== "finished" || eloResultReported) return;
       const wId = g.white?.id || "";
       const bId = g.black?.id || "";
@@ -2673,7 +2717,6 @@
       });
       enterStudy(studyId);
     };
-
     function renderCollaboratorsUI() {
       if (!currentStudyData) return;
       const owner = isStudyOwner();
@@ -3182,7 +3225,7 @@
           }
 
           if (selectedSq === sqName) sqDiv.classList.add("selected");
-          if (premove && (premove.from === sqName || premove.to === sqName)) sqDiv.classList.add("premove");
+                    if (premove && (premove.from === sqName || premove.to === sqName)) sqDiv.classList.add("premove");
           if (legalTargets.includes(sqName)) sqDiv.classList.add(piece ? "hint-capture" : "hint");
           if (lastMoveObj && (lastMoveObj.from === sqName || lastMoveObj.to === sqName)) sqDiv.classList.add("last-move");
           if (piece && piece.type === "k" && piece.color === inCheckColor) sqDiv.classList.add("in-check");
@@ -3545,8 +3588,318 @@
     function escapeHtml(str) {
       return str.replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     }
+
+    // ==========================================
+    // TACTICAL PUZZLES (CLOUDFLARE D1 WORKER API)
+    // ==========================================
+    const PUZZLE_API_BASE = "https://workers.dev";
+    const puzzleBoardEl = document.getElementById("puzzleBoard");
+    const puzzlePromoOverlay = document.getElementById("puzzlePromoOverlay");
+    const puzzlePromoBox = document.getElementById("puzzlePromoBox");
+    const puzzleStatusBox = document.getElementById("puzzleStatusBox");
+    const puzzleIdTitle = document.getElementById("puzzleIdTitle");
+    const puzzleRatingBadge = document.getElementById("puzzleRatingBadge");
+    const puzzleThemesWrap = document.getElementById("puzzleThemesWrap");
+    const puzzleHintBtn = document.getElementById("puzzleHintBtn");
+    const puzzleSolutionBtn = document.getElementById("puzzleSolutionBtn");
+    const puzzleRetryBtn = document.getElementById("puzzleRetryBtn");
+
+    const puzzleState = {
+      currentPuzzle: null,
+      chess: new Chess(),
+      solutionMoves: [],
+      moveIndex: 0,
+      playerColor: "w",
+      orientation: "w",
+      selectedSq: null,
+      legalTargets: [],
+      lastMove: null,
+      solved: false,
+      failed: false,
+      seenIds: []
+    };
+
+    function parseUciMove(uci) {
+      if (!uci || uci.length < 4) return null;
+      return {
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        promotion: uci.length > 4 ? uci[4].toLowerCase() : undefined
+      };
+    }
+
+    function renderPuzzleBoard() {
+      puzzleBoardEl.innerHTML = "";
+      const files = ["a", "b", "c", "d", "e", "f", "g", "h"];
+      const ranks = ["8", "7", "6", "5", "4", "3", "2", "1"];
+      if (puzzleState.orientation === "b") {
+        files.reverse();
+        ranks.reverse();
+      }
+      const inCheckColor = puzzleState.chess.in_check() ? puzzleState.chess.turn() : null;
+
+      for (let r = 0; r < 8; r++) {
+        for (let f = 0; f < 8; f++) {
+          const sqName = files[f] + ranks[r];
+          const fileIdx = "abcdefgh".indexOf(files[f]);
+          const rankIdx = parseInt(ranks[r], 10);
+          const isLight = (fileIdx + rankIdx) % 2 === 0;
+          const piece = puzzleState.chess.get(sqName);
+
+          const sqDiv = document.createElement("div");
+          sqDiv.className = "sq " + (isLight ? "light" : "dark");
+          sqDiv.dataset.sq = sqName;
+
+          if (puzzleState.selectedSq === sqName) sqDiv.classList.add("selected");
+          if (puzzleState.legalTargets.includes(sqName)) sqDiv.classList.add(piece ? "hint-capture" : "hint");
+          if (puzzleState.lastMove && (puzzleState.lastMove.from === sqName || puzzleState.lastMove.to === sqName)) sqDiv.classList.add("last-move");
+          if (piece && piece.type === "k" && piece.color === inCheckColor) sqDiv.classList.add("in-check");
+
+          if (f === 0) {
+            const rLabel = document.createElement("span");
+            rLabel.className = "coord-rank";
+            rLabel.textContent = ranks[r];
+            sqDiv.appendChild(rLabel);
+          }
+          if (r === 7) {
+            const fLabel = document.createElement("span");
+            fLabel.className = "coord-file";
+            fLabel.textContent = files[f];
+            sqDiv.appendChild(fLabel);
+          }
+
+          if (piece) sqDiv.insertAdjacentHTML("beforeend", PIECE_SVGS[piece.color + piece.type]);
+          sqDiv.onclick = () => handlePuzzleSquareClick(sqName);
+          puzzleBoardEl.appendChild(sqDiv);
+        }
+      }
+    }
+
+    function openPuzzlePromoModal(fromSq, toSq, pieceColor) {
+      puzzlePromoBox.innerHTML = "";
+      ["q", "n", "r", "b"].forEach((code) => {
+        const btn = document.createElement("div");
+        btn.className = "promo-choice";
+        btn.innerHTML = PIECE_SVGS[pieceColor + code];
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          puzzlePromoOverlay.classList.add("hidden");
+          attemptPuzzleUserMove(fromSq, toSq, code);
+        };
+        puzzlePromoBox.appendChild(btn);
+      });
+      puzzlePromoOverlay.classList.remove("hidden");
+    }
+
+    puzzlePromoOverlay.onclick = () => {
+      puzzlePromoOverlay.classList.add("hidden");
+      puzzleState.selectedSq = null;
+      puzzleState.legalTargets = [];
+      renderPuzzleBoard();
+    };
+
+    function setupLoadedPuzzle(p) {
+      puzzleState.currentPuzzle = p;
+      puzzleState.chess = new Chess(p.fen);
+      puzzleState.solutionMoves = String(p.moves || "").trim().split(/\s+/).filter(Boolean);
+      puzzleState.moveIndex = 0;
+      puzzleState.selectedSq = null;
+      puzzleState.legalTargets = [];
+      puzzleState.lastMove = null;
+      puzzleState.solved = false;
+      puzzleState.failed = false;
+
+      // Lichess puzzle convention: moves[0] is the opponent's setup move before the player solves
+      if (puzzleState.solutionMoves.length > 1) {
+        const setupUci = parseUciMove(puzzleState.solutionMoves[0]);
+        if (setupUci) {
+          const m = puzzleState.chess.move(setupUci);
+          if (m) {
+            puzzleState.lastMove = { from: m.from, to: m.to };
+            puzzleState.moveIndex = 1;
+          }
+        }
+      }
+
+      puzzleState.playerColor = puzzleState.chess.turn();
+      puzzleState.orientation = puzzleState.playerColor;
+
+      puzzleIdTitle.textContent = "Puzzle #" + (p.id || "");
+      if (p.rating) {
+        puzzleRatingBadge.textContent = String(p.rating);
+        puzzleRatingBadge.classList.remove("hidden");
+      } else {
+        puzzleRatingBadge.classList.add("hidden");
+      }
+
+      puzzleThemesWrap.innerHTML = "";
+      const themesList = Array.isArray(p.themes) ? p.themes : String(p.themes || "").split(/[\s,]+/).filter(Boolean);
+      themesList.forEach((t) => {
+        const span = document.createElement("span");
+        span.className = "badge";
+        span.textContent = t;
+        puzzleThemesWrap.appendChild(span);
+      });
+
+      puzzleHintBtn.disabled = false;
+      puzzleSolutionBtn.disabled = false;
+      puzzleRetryBtn.disabled = false;
+      puzzleStatusBox.style.borderLeftColor = "var(--accent)";
+      puzzleStatusBox.textContent = (puzzleState.playerColor === "w" ? "White" : "Black") + " to move — find the best tactic!";
+      renderPuzzleBoard();
+    }
+
+    function attemptPuzzleUserMove(fromSq, toSq, promoCode) {
+      if (!puzzleState.currentPuzzle || puzzleState.solved) return;
+      const expectedUci = puzzleState.solutionMoves[puzzleState.moveIndex];
+      if (!expectedUci) return;
+
+      const candidateMove = puzzleState.chess.move({ from: fromSq, to: toSq, promotion: promoCode });
+      if (!candidateMove) return;
+
+      const playedUci = candidateMove.from + candidateMove.to + (candidateMove.promotion || "");
+      const isMate = puzzleState.chess.in_checkmate();
+
+          if (playedUci.toLowerCase() === expectedUci.toLowerCase() || isMate) {
+        puzzleState.lastMove = { from: candidateMove.from, to: candidateMove.to };
+        puzzleState.selectedSq = null;
+        puzzleState.legalTargets = [];
+        puzzleState.moveIndex++;
+
+        if (puzzleState.moveIndex >= puzzleState.solutionMoves.length || isMate) {
+          puzzleState.solved = true;
+          puzzleHintBtn.disabled = true;
+          puzzleSolutionBtn.disabled = true;
+          puzzleStatusBox.style.borderLeftColor = "#629924";
+          puzzleStatusBox.textContent = "Solved! Great tactical find.";
+          renderPuzzleBoard();
+          return;
+        }
+
+        // Play opponent reply automatically
+        puzzleStatusBox.textContent = "Best move! Keep going...";
+        renderPuzzleBoard();
+
+        setTimeout(() => {
+          const replyUci = parseUciMove(puzzleState.solutionMoves[puzzleState.moveIndex]);
+          if (replyUci) {
+            const replyMove = puzzleState.chess.move(replyUci);
+            if (replyMove) {
+              puzzleState.lastMove = { from: replyMove.from, to: replyMove.to };
+              puzzleState.moveIndex++;
+            }
+          }
+          if (puzzleState.moveIndex >= puzzleState.solutionMoves.length) {
+            puzzleState.solved = true;
+            puzzleHintBtn.disabled = true;
+            puzzleSolutionBtn.disabled = true;
+            puzzleStatusBox.style.borderLeftColor = "#629924";
+            puzzleStatusBox.textContent = "Solved! Great tactical find.";
+          } else {
+            puzzleStatusBox.textContent = "Your turn — find the follow-up!";
+          }
+          renderPuzzleBoard();
+        }, 320);
+      } else {
+        puzzleState.chess.undo();
+        puzzleState.failed = true;
+        puzzleState.selectedSq = null;
+        puzzleState.legalTargets = [];
+        puzzleStatusBox.style.borderLeftColor = "#d94343";
+        puzzleStatusBox.textContent = "Not quite — try another move or click Hint!";
+        renderPuzzleBoard();
+      }
+    }
+
+    function handlePuzzleSquareClick(sqName) {
+      if (!puzzleState.currentPuzzle || puzzleState.solved) return;
+      if (puzzleState.chess.turn() !== puzzleState.playerColor) return;
+
+      if (puzzleState.selectedSq && puzzleState.legalTargets.includes(sqName)) {
+        const piece = puzzleState.chess.get(puzzleState.selectedSq);
+        const isPromo = piece && piece.type === "p" && ((puzzleState.playerColor === "w" && sqName[1] === "8") || (puzzleState.playerColor === "b" && sqName[1] === "1"));
+        if (isPromo) {
+          openPuzzlePromoModal(puzzleState.selectedSq, sqName, puzzleState.playerColor);
+          return;
+        }
+        attemptPuzzleUserMove(puzzleState.selectedSq, sqName, undefined);
+        return;
+      }
+
+      const piece = puzzleState.chess.get(sqName);
+      if (piece && piece.color === puzzleState.playerColor) {
+        puzzleState.selectedSq = sqName;
+        puzzleState.legalTargets = puzzleState.chess.moves({ square: sqName, verbose: true }).map(m => m.to);
+      } else {
+        puzzleState.selectedSq = null;
+        puzzleState.legalTargets = [];
+      }
+      renderPuzzleBoard();
+    }
+
+    async function loadNextPuzzle() {
+      const theme = document.getElementById("puzzleThemeSelect").value;
+      const minRating = document.getElementById("puzzleMinRating").value.trim();
+      const maxRating = document.getElementById("puzzleMaxRating").value.trim();
+
+      const params = new URLSearchParams();
+      if (theme) params.set("theme", theme);
+      if (minRating) params.set("minRating", minRating);
+      if (maxRating) params.set("maxRating", maxRating);
+      if (puzzleState.seenIds.length > 0) params.set("exclude", puzzleState.seenIds.slice(-20).join(","));
+
+      puzzleStatusBox.style.borderLeftColor = "var(--accent)";
+      puzzleStatusBox.textContent = "Fetching puzzle from Cloudflare D1...";
+
+      try {
+        const qs = params.toString();
+        const res = await fetch(PUZZLE_API_BASE + "/puzzles/random" + (qs ? "?" + qs : ""));
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error("API " + res.status + ": " + errText);
+        }
+        const data = await res.json();
+        const puzzleObj = data.puzzle || data;
+        if (!puzzleObj || !puzzleObj.fen || !puzzleObj.moves) {
+          throw new Error("No matching puzzle found for those filters.");
+        }
+        if (puzzleObj.id && !puzzleState.seenIds.includes(puzzleObj.id)) {
+          puzzleState.seenIds.push(puzzleObj.id);
+        }
+        setupLoadedPuzzle(puzzleObj);
+      } catch (err) {
+        puzzleStatusBox.style.borderLeftColor = "#d94343";
+        puzzleStatusBox.textContent = "Could not load puzzle: " + err.message;
+      }
+    }
+
+    document.getElementById("loadPuzzleBtn").onclick = () => loadNextPuzzle();
+    document.getElementById("puzzleNextBtn").onclick = () => loadNextPuzzle();
+    document.getElementById("puzzleFlipBtn").onclick = () => {
+      puzzleState.orientation = puzzleState.orientation === "w" ? "b" : "w";
+      renderPuzzleBoard();
+    };
+    document.getElementById("puzzleRetryBtn").onclick = () => {
+      if (puzzleState.currentPuzzle) setupLoadedPuzzle(puzzleState.currentPuzzle);
+    };
+    puzzleHintBtn.onclick = () => {
+      if (!puzzleState.currentPuzzle || puzzleState.solved) return;
+      const nextUci = parseUciMove(puzzleState.solutionMoves[puzzleState.moveIndex]);
+      if (!nextUci) return;
+      puzzleState.selectedSq = nextUci.from;
+      puzzleState.legalTargets = [nextUci.to];
+      puzzleStatusBox.textContent = "Hint: Move the piece on " + nextUci.from + ".";
+      renderPuzzleBoard();
+    };
+    puzzleSolutionBtn.onclick = () => {
+      if (!puzzleState.currentPuzzle || puzzleState.solved) return;
+      const nextUci = parseUciMove(puzzleState.solutionMoves[puzzleState.moveIndex]);
+      if (!nextUci) return;
+      attemptPuzzleUserMove(nextUci.from, nextUci.to, nextUci.promotion);
+    };
+
+    renderPuzzleBoard();
   })();
 </script>
 </body>
 </html>
-
