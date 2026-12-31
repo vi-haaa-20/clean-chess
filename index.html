@@ -2260,7 +2260,8 @@
       await db.ref("teams/" + activeTeamId).update({ joinPolicy: nextPolicy });
     };
 
-    document.getElementById("teamDeleteBtn").onclick = async () => { if (!activeTeamId || !isTeamLeader()) return;
+    document.getElementById("teamDeleteBtn").onclick = async () => {
+      if (!activeTeamId || !isTeamLeader()) return;
 if (!confirm("Delete this team permanently?")) return;
 const tId = activeTeamId;
 await db.ref("teamChats/" + tId).remove();
@@ -4564,5 +4565,8 @@ const nextUci = parseUciMove(puzzleState.solutionMoves[puzzleState.moveIndex]);
 if (!nextUci) return;
 attemptPuzzleUserMove(nextUci.from, nextUci.to, nextUci.promotion);
 };
-renderPuzzleBoard();})();
-      
+    renderPuzzleBoard();
+  })();
+</script>
+</body>
+</html>
