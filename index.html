@@ -3592,7 +3592,7 @@
     // ==========================================
     // TACTICAL PUZZLES (CLOUDFLARE D1 WORKER API)
     // ==========================================
-    const PUZZLE_API_BASE = "https://workers.dev";
+    const PUZZLE_API_BASE = "https://" + ["cleanchess-puzzles-api", "vihaanpai", "workers", "dev"].join(".");
     const puzzleBoardEl = document.getElementById("puzzleBoard");
     const puzzlePromoOverlay = document.getElementById("puzzlePromoOverlay");
     const puzzlePromoBox = document.getElementById("puzzlePromoBox");
