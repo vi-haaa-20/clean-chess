@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Clean Chess — Live Lobby, Study, Tournaments & Inbox</title>
+  <title>Clean Chess — Live Lobby, Study, Tournaments, Teams & Inbox</title>
   <style>
     :root { --bg: #161512; --panel: #262421; --panel-hover: #302e2a; --text: #bababa; --text-bright: #ffffff; --accent: #629924; --accent-hover: #73b32b; --light-sq: #f0d9b5; --dark-sq: #b58863; --highlight: rgba(155, 199, 0, 0.45); --border: #383531; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
@@ -46,6 +46,10 @@
     .tourney-timer { font-family: monospace; font-size: 1.3rem; font-weight: 700; padding: 5px 12px; border-radius: 4px; background: #1e1c19; color: var(--text-bright); border: 1px solid var(--border); }
     .tourney-timer.live { border-color: var(--accent); color: #b6f279; }
     .streak-fire { color: #ffb347; font-weight: 700; font-size: 0.82rem; margin-left: 4px; }
+    .team-announce-box { background: #1e1c19; border-left: 3px solid #d49b38; padding: 10px 12px; border-radius: 4px; margin-bottom: 12px; font-size: 0.9rem; color: #f3e5c8; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .team-battle-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; padding: 10px; background: #1e1c19; border: 1px solid var(--border); border-radius: 4px; width: 100%; }
+    .team-check-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: #262421; border: 1px solid var(--border); border-radius: 4px; font-size: 0.84rem; cursor: pointer; }
+    .team-check-chip input { padding: 0; margin: 0; cursor: pointer; }
     .inbox-grid { display: grid; grid-template-columns: 240px 1fr; gap: 14px; min-height: 430px; }
     @media (max-width: 700px) { .inbox-grid { grid-template-columns: 1fr; } }
     .inbox-sidebar { background: #1e1c19; border: 1px solid var(--border); border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
@@ -209,9 +213,9 @@
       <button id="tabPuzzlesBtn" class="tab-btn">&#129513; Puzzles</button>
       <button id="tabStudyBtn" class="tab-btn">&#128214; Live Studies</button>
       <button id="tabTourneyBtn" class="tab-btn">&#127942; Tournaments</button>
+      <button id="tabTeamsBtn" class="tab-btn">&#128737; Teams</button>
       <button id="tabInboxBtn" class="tab-btn">&#9993; Inbox<span id="inboxUnreadBadge" class="unread-pill hidden">0</span></button>
     </div>
-
     <div id="playTabSection">
       <div class="card">
         <div class="controls-row">
@@ -248,6 +252,7 @@
         </table>
       </div>
     </div>
+
     <div id="puzzlesTabSection" class="hidden">
       <div class="card">
         <div class="controls-row">
@@ -319,11 +324,12 @@
         </table>
       </div>
     </div>
+
     <div id="tourneyTabSection" class="hidden">
       <div id="tourneyListSubView">
         <div class="card">
           <div id="tourneyCreateControls" class="controls-row">
-            <input type="text" id="tourneyTitleInput" placeholder="Arena Name (e.g., Evening Blitz Arena)" maxlength="36" style="flex:1; min-width:180px;" />
+            <input type="text" id="tourneyTitleInput" placeholder="Arena Name (e.g., Evening Blitz Arena)" maxlength="36" style="flex:1; min-width:160px;" />
             <select id="tourneyTimeSelect" title="Game Time Control">
               <option value="60|0">1+0 Bullet</option>
               <option value="180|0" selected>3+0 Blitz</option>
@@ -337,7 +343,15 @@
               <option value="45">45 Mins</option>
               <option value="60">60 Mins</option>
             </select>
+            <select id="tourneyModeSelect" title="Tournament Type">
+              <option value="individual" selected>Individual Arena</option>
+              <option value="team">Team Battle</option>
+            </select>
             <button id="createTourneyBtn">+ Create Arena</button>
+          </div>
+          <div id="teamBattlePickerWrap" class="team-battle-picker hidden">
+            <div style="width:100%; font-size:0.82rem; color:#9c9a96;">Select at least <b>2 teams</b> to compete in this Team Battle:</div>
+            <div id="teamBattleCheckboxes" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
           </div>
           <div id="tourneyGuestLoginPrompt" class="controls-row hidden" style="justify-content:space-between;">
             <span style="font-size:0.9rem; color:#d8d5d0;">Tournaments are for <b>registered accounts only</b>. Guests can spectate live standings, or log in to join and compete.</span>
@@ -346,7 +360,7 @@
         </div>
 
         <div class="card">
-          <h2 style="color: var(--text-bright); font-size: 1.02rem;">Arena Tournaments</h2>
+          <h2 style="color: var(--text-bright); font-size: 1.02rem;">Arena Tournaments &amp; Team Battles</h2>
           <table>
             <thead><tr><th>Tournament</th><th>Host</th><th>Time</th><th>Players</th><th>Status</th><th>Action</th></tr></thead>
             <tbody id="tourneyTableBody"><tr><td colspan="6" style="text-align:center; padding: 24px;">No active tournaments yet. Create one above!</td></tr></tbody>
@@ -363,6 +377,7 @@
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
               <span id="roomTourneyClock" class="tourney-timer live">30:00</span>
+              <select id="tourneyTeamChoiceSelect" class="hidden" style="padding:6px 8px; font-size:0.84rem;"></select>
               <button id="tourneyActionBtn">Join &amp; Play</button>
               <button id="tourneyWithdrawBtn" class="secondary hidden">Pause Queue</button>
               <button id="deleteTourneyBtn" class="danger hidden">Delete</button>
@@ -372,9 +387,17 @@
 
           <div id="tourneyStatusBanner" class="status-box" style="margin-bottom:14px;">Join the pairing queue to get matched automatically!</div>
 
+          <div id="teamBattleStandingsWrap" class="hidden" style="margin-bottom:16px;">
+            <h3 style="color:var(--text-bright); font-size:0.95rem; margin-bottom:6px;">&#128737; Team Battle Standings</h3>
+            <table>
+              <thead><tr><th>#</th><th>Team</th><th>Team Score</th><th>Active Players</th></tr></thead>
+              <tbody id="teamBattleStandingsBody"></tbody>
+            </table>
+          </div>
+
           <div class="tourney-grid">
             <div>
-              <h3 style="color:var(--text-bright); font-size:0.95rem; margin-bottom:6px;">Live Standings (Win = 2 pts, Streak = 3 pts, Draw = 1 pt)</h3>
+              <h3 style="color:var(--text-bright); font-size:0.95rem; margin-bottom:6px;">Live Player Standings (Win = 2 pts, Streak = 3 pts, Draw = 1 pt)</h3>
               <table>
                 <thead><tr><th>#</th><th>Player</th><th>Score</th><th>Record (W/D/L)</th><th>Status</th></tr></thead>
                 <tbody id="tourneyStandingsBody"><tr><td colspan="5" style="text-align:center; padding:20px;">No players joined yet.</td></tr></tbody>
@@ -390,6 +413,95 @@
               </form>
               <div id="tourneyChatGuestLock" class="chat-guest-lock hidden">
                 <span>Log in to send chat messages.</span>
+                <button type="button" class="secondary chat-login-trigger" style="padding:4px 9px; font-size:0.78rem;">Login</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="teamsTabSection" class="hidden">
+      <div id="teamsListSubView">
+        <div class="card">
+          <div id="teamCreateControls" class="controls-row">
+            <input type="text" id="teamNameInput" placeholder="Team Name (e.g., Bengaluru Knights)" maxlength="36" style="flex:1; min-width:170px;" />
+            <input type="text" id="teamDescInput" placeholder="Short team description..." maxlength="140" style="flex:2; min-width:200px;" />
+            <select id="teamJoinPolicySelect" title="Join Policy">
+              <option value="open" selected>Open (Anyone can join)</option>
+              <option value="approval">Approval Required</option>
+            </select>
+            <button id="createTeamBtn">+ Create Team</button>
+          </div>
+          <div id="teamGuestLoginPrompt" class="controls-row hidden" style="justify-content:space-between;">
+            <span style="font-size:0.9rem; color:#d8d5d0;">Guests can browse all teams and rosters. Log in or register a free account to create or join up to <b>50 teams</b>.</span>
+            <button id="teamPromptLoginBtn" style="padding:7px 14px;">Login to Join Teams</button>
+          </div>
+          <div id="myTeamsCountRow" style="margin-top:10px; font-size:0.84rem; color:#9c9a96; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <span id="myTeamsCountLabel">Your Teams: 0 / 50</span>
+            <input type="text" id="teamSearchInput" placeholder="Filter teams by name or leader..." maxlength="36" style="padding:6px 10px; font-size:0.84rem; width:240px;" />
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 style="color: var(--text-bright); font-size: 1.02rem;">All Teams (Click to Enter Team Hub)</h2>
+          <table>
+            <thead><tr><th>Team Name</th><th>Leader</th><th>Policy</th><th>Members</th><th>Action</th></tr></thead>
+            <tbody id="teamsTableBody"><tr><td colspan="5" style="text-align:center; padding: 24px;">No teams created yet. Create one above!</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="teamRoomSubView" class="hidden">
+        <div class="card">
+          <div class="tourney-header-bar">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <h2 id="roomTeamTitle" style="color:var(--text-bright); font-size:1.15rem;">Team Name</h2>
+                <span id="roomTeamPolicyBadge" class="badge public">Open</span>
+                <span id="roomTeamMemberCount" class="badge">1 member</span>
+              </div>
+              <div id="roomTeamDesc" style="font-size:0.86rem; color:#9c9a96; margin-top:4px;">Team description</div>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <button id="teamJoinOrRequestBtn">Join Team</button>
+              <button id="teamLeaveBtn" class="secondary hidden">Leave Team</button>
+              <button id="teamEditAnnounceBtn" class="secondary hidden">Set Announcement</button>
+              <button id="teamTogglePolicyBtn" class="secondary hidden">Switch Policy</button>
+              <button id="teamDeleteBtn" class="danger hidden">Delete Team</button>
+              <button id="backToTeamsListBtn" class="secondary">All Teams</button>
+            </div>
+          </div>
+
+          <div id="teamAnnounceBanner" class="team-announce-box hidden">
+            <div><strong style="color:#ffd98e;">&#128226; Leader Announcement:</strong> <span id="teamAnnounceText"></span></div>
+          </div>
+
+          <div id="teamRequestsSection" class="hidden" style="margin-bottom:16px; background:#1e1c19; border:1px solid var(--border); border-radius:6px; padding:12px;">
+            <h3 style="color:var(--text-bright); font-size:0.92rem; margin-bottom:6px;">&#128233; Pending Join Requests</h3>
+            <table>
+              <thead><tr><th>Player</th><th>Blitz Rating</th><th>Decision</th></tr></thead>
+              <tbody id="teamRequestsBody"></tbody>
+            </table>
+          </div>
+
+          <div class="tourney-grid">
+            <div>
+              <h3 style="color:var(--text-bright); font-size:0.95rem; margin-bottom:6px;">Team Roster</h3>
+              <table>
+                <thead><tr><th>Member</th><th>Role</th><th>Blitz Rating</th><th>Action</th></tr></thead>
+                <tbody id="teamMembersBody"><tr><td colspan="4" style="text-align:center; padding:20px;">No members yet.</td></tr></tbody>
+              </table>
+            </div>
+
+            <div class="chat-box">
+              <div class="chat-header">Team Chat (Members Only)</div>
+              <div id="teamChatMessages" class="chat-messages" style="height:260px;"><div class="chat-msg system">Welcome to the team room!</div></div>
+              <form id="teamChatForm" class="chat-input-row">
+                <input type="text" id="teamChatInput" placeholder="Message teammates..." maxlength="200" autocomplete="off" />
+                <button type="submit">Send</button>
+              </form>
+              <div id="teamChatGuestLock" class="chat-guest-lock hidden">
+                <span>Join this team to chat with members.</span>
                 <button type="button" class="secondary chat-login-trigger" style="padding:4px 9px; font-size:0.78rem;">Login</button>
               </div>
             </div>
@@ -655,12 +767,27 @@
     let latestLobbySnapshot = {};
     let latestStudiesSnapshot = {};
     let latestTourneysSnapshot = {};
+    let latestTeamsSnapshot = {};
 
     let activeTourneyId = null;
     let activeTourneyRef = null;
     let activeTourneyChatRef = null;
     let currentTourneyData = null;
     const isTourneyHost = () => Boolean(currentTourneyData && isLoggedIn() && currentTourneyData.hostId === getMyId());
+
+    let activeTeamId = null;
+    let activeTeamRef = null;
+    let activeTeamChatRef = null;
+    let currentTeamData = null;
+    const MAX_TEAMS_PER_USER = 50;
+    const isTeamLeader = () => Boolean(currentTeamData && isLoggedIn() && currentTeamData.leaderId === getMyId());
+    const isTeamMember = (teamObj) => Boolean(teamObj && isLoggedIn() && teamObj.members && teamObj.members[getMyId()]);
+
+    function getMyJoinedTeamsCount() {
+      if (!isLoggedIn()) return 0;
+      const uid = getMyId();
+      return Object.values(latestTeamsSnapshot || {}).filter(t => t && t.members && t.members[uid]).length;
+    }
 
     // ==========================================
     // LICHESS GLICKO-2 RATING ENGINE (REGISTERED ONLY)
@@ -778,6 +905,7 @@
       usersCache = snap.val() || {};
       if (typeof renderLobbyTable === "function") renderLobbyTable(latestLobbySnapshot);
       if (activeTourneyId && currentTourneyData && typeof renderActiveTourneyRoom === "function") renderActiveTourneyRoom();
+      if (activeTeamId && currentTeamData && typeof renderActiveTeamRoom === "function") renderActiveTeamRoom();
       if (currentMode === "play" && currentGameData && typeof updateGameUI === "function") updateGameUI(currentGameData);
     });
 
@@ -888,7 +1016,7 @@
       const choice = prompt(
         (isCurrentlyBanned
           ? targetUsername + " is currently chat-banned (" + formatRemainingBan(existing.until) + " left).\nEnter new duration in minutes, or 0 to UNBAN:"
-          : "Global Chatban for " + targetUsername + " (blocks Game, Study, and Tournament chats; Inbox remains open).\nEnter duration in minutes (e.g. 10, 60, 1440 for 1 day, 10080 for 7 days):"),
+          : "Global Chatban for " + targetUsername + " (blocks Game, Study, Tournament, and Team chats; Inbox remains open).\nEnter duration in minutes (e.g. 10, 60, 1440 for 1 day, 10080 for 7 days):"),
         isCurrentlyBanned ? "0" : "60"
       );
       if (choice === null) return;
@@ -930,7 +1058,7 @@
         return;
       }
 
-      const hostProof = await getUserProof(activeTourneyId);
+      const hostProof = await getUserProof();
       if (mins === 0) {
         await db.ref("tournaments/" + activeTourneyId + "/chatTimeouts/" + targetKey).set({ until: 0, hostProof });
       } else {
@@ -962,7 +1090,7 @@
         banBtn.style.cssText = "padding:1px 5px; font-size:0.68rem; margin-left:4px;";
         const activeBan = globalChatBansMap[senderKey] && globalChatBansMap[senderKey].until > serverNow();
         banBtn.textContent = activeBan ? "Banned" : "Chatban";
-        banBtn.title = "Global timed chatban (blocks Game, Study & Tournament chats)";
+        banBtn.title = "Global timed chatban (blocks Game, Study, Tournament & Team chats)";
         banBtn.onclick = () => promptGlobalChatBan(senderName);
         containerEl.appendChild(banBtn);
       }
@@ -1027,6 +1155,29 @@
       } else {
         tourneyChatForm.classList.remove("hidden");
         tourneyChatLock.classList.add("hidden");
+      }
+
+      const teamChatForm = document.getElementById("teamChatForm");
+      const teamChatLock = document.getElementById("teamChatGuestLock");
+      const memberOfCurrentTeam = isTeamMember(currentTeamData);
+      if (!logged) {
+        teamChatForm.classList.add("hidden");
+        teamChatLock.querySelector("span").textContent = "Log in and join this team to chat.";
+        teamChatLock.querySelector("button").classList.remove("hidden");
+        teamChatLock.classList.remove("hidden");
+      } else if (globalBanUntil > 0) {
+        teamChatForm.classList.add("hidden");
+        teamChatLock.querySelector("span").textContent = "You are chat-banned for " + formatRemainingBan(globalBanUntil) + " (Inbox remains open).";
+        teamChatLock.querySelector("button").classList.add("hidden");
+        teamChatLock.classList.remove("hidden");
+      } else if (!memberOfCurrentTeam) {
+        teamChatForm.classList.add("hidden");
+        teamChatLock.querySelector("span").textContent = "Only team members can send messages in Team Chat.";
+        teamChatLock.querySelector("button").classList.add("hidden");
+        teamChatLock.classList.remove("hidden");
+      } else {
+        teamChatForm.classList.remove("hidden");
+        teamChatLock.classList.add("hidden");
       }
     }
     async function ensurePassHash() {
@@ -1120,6 +1271,8 @@
     const studyGuestLoginPrompt = document.getElementById("studyGuestLoginPrompt");
     const tourneyCreateControls = document.getElementById("tourneyCreateControls");
     const tourneyGuestLoginPrompt = document.getElementById("tourneyGuestLoginPrompt");
+    const teamCreateControls = document.getElementById("teamCreateControls");
+    const teamGuestLoginPrompt = document.getElementById("teamGuestLoginPrompt");
     const inboxGuestPrompt = document.getElementById("inboxGuestPrompt");
     const inboxMainCard = document.getElementById("inboxMainCard");
     const inboxUnreadBadge = document.getElementById("inboxUnreadBadge");
@@ -1158,6 +1311,8 @@
         studyGuestLoginPrompt.classList.add("hidden");
         tourneyCreateControls.classList.remove("hidden");
         tourneyGuestLoginPrompt.classList.add("hidden");
+        teamCreateControls.classList.remove("hidden");
+        teamGuestLoginPrompt.classList.add("hidden");
         inboxGuestPrompt.classList.add("hidden");
         inboxMainCard.classList.remove("hidden");
 
@@ -1173,6 +1328,8 @@
         studyGuestLoginPrompt.classList.remove("hidden");
         tourneyCreateControls.classList.add("hidden");
         tourneyGuestLoginPrompt.classList.remove("hidden");
+        teamCreateControls.classList.add("hidden");
+        teamGuestLoginPrompt.classList.remove("hidden");
         inboxGuestPrompt.classList.remove("hidden");
         inboxMainCard.classList.add("hidden");
         inboxUnreadBadge.classList.add("hidden");
@@ -1190,8 +1347,10 @@
       refreshAllChatPermissionsUI();
       renderStudiesTable(latestStudiesSnapshot);
       renderTourneysTable(latestTourneysSnapshot);
+      if (typeof renderTeamsTable === "function") renderTeamsTable(latestTeamsSnapshot);
       refreshDmStudyDropdown();
       if (activeTourneyId && currentTourneyData) renderActiveTourneyRoom();
+      if (activeTeamId && currentTeamData && typeof renderActiveTeamRoom === "function") renderActiveTeamRoom();
       if (currentMode === "study" && currentStudyData) {
         if (!canAccessPrivateStudy(currentStudyData)) {
           leaveBoardToLobby();
@@ -1210,6 +1369,9 @@
     };
     document.getElementById("tourneyPromptLoginBtn").onclick = () => {
       openAuthModal("Log in or register a free account to compete in arena tournaments.");
+    };
+    document.getElementById("teamPromptLoginBtn").onclick = () => {
+      openAuthModal("Log in or register a free account to create or join up to 50 teams.");
     };
     document.getElementById("inboxPromptLoginBtn").onclick = () => {
       openAuthModal("Log in or register a free account to send and receive direct messages.");
@@ -1286,21 +1448,25 @@
       el.textContent = snap.val() ? "Online" : "Offline";
       el.style.background = snap.val() ? "#2d5a1e" : "#7a2323";
     });
+
     const lobbyView = document.getElementById("lobbyView");
     const gameView = document.getElementById("gameView");
     const playTabSection = document.getElementById("playTabSection");
     const puzzlesTabSection = document.getElementById("puzzlesTabSection");
     const studyTabSection = document.getElementById("studyTabSection");
     const tourneyTabSection = document.getElementById("tourneyTabSection");
+    const teamsTabSection = document.getElementById("teamsTabSection");
     const inboxTabSection = document.getElementById("inboxTabSection");
     const tabPlayBtn = document.getElementById("tabPlayBtn");
     const tabPuzzlesBtn = document.getElementById("tabPuzzlesBtn");
     const tabStudyBtn = document.getElementById("tabStudyBtn");
     const tabTourneyBtn = document.getElementById("tabTourneyBtn");
+    const tabTeamsBtn = document.getElementById("tabTeamsBtn");
     const tabInboxBtn = document.getElementById("tabInboxBtn");
     const lobbyTableBody = document.getElementById("lobbyTableBody");
     const studyTableBody = document.getElementById("studyTableBody");
     const tourneyTableBody = document.getElementById("tourneyTableBody");
+    const teamsTableBody = document.getElementById("teamsTableBody");
     const boardEl = document.getElementById("board");
     const promoOverlay = document.getElementById("promoOverlay");
     const promoBox = document.getElementById("promoBox");
@@ -1383,11 +1549,13 @@
       tabPuzzlesBtn.classList.toggle("active", tabName === "puzzles");
       tabStudyBtn.classList.toggle("active", tabName === "study");
       tabTourneyBtn.classList.toggle("active", tabName === "tourney");
+      tabTeamsBtn.classList.toggle("active", tabName === "teams");
       tabInboxBtn.classList.toggle("active", tabName === "inbox");
       playTabSection.classList.toggle("hidden", tabName !== "play");
       puzzlesTabSection.classList.toggle("hidden", tabName !== "puzzles");
       studyTabSection.classList.toggle("hidden", tabName !== "study");
       tourneyTabSection.classList.toggle("hidden", tabName !== "tourney");
+      teamsTabSection.classList.toggle("hidden", tabName !== "teams");
       inboxTabSection.classList.toggle("hidden", tabName !== "inbox");
       if (tabName === "puzzles" && !puzzleState.currentPuzzle) loadNextPuzzle();
       if (tabName === "inbox" && activePeerKey && isLoggedIn()) markThreadRead(activePeerKey);
@@ -1397,8 +1565,8 @@
     tabPuzzlesBtn.onclick = () => switchMainTab("puzzles");
     tabStudyBtn.onclick = () => switchMainTab("study");
     tabTourneyBtn.onclick = () => switchMainTab("tourney");
+    tabTeamsBtn.onclick = () => switchMainTab("teams");
     tabInboxBtn.onclick = () => switchMainTab("inbox");
-
     function attachInboxListener() {
       if (!loggedInUser) return;
       const myKey = loggedInUser.toLowerCase();
@@ -1424,6 +1592,7 @@
       if (!loggedInUser || !peerKey) return;
       db.ref("inbox/" + loggedInUser.toLowerCase() + "/" + peerKey).update({ unread: false });
     }
+
     function refreshDmStudyDropdown() {
       const sel = document.getElementById("dmStudySelect");
       if (!sel) return;
@@ -1707,7 +1876,8 @@
       bq: '<svg class="piece-svg" viewBox="0 0 45 45"><g fill-rule="evenodd" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g fill="#000000" stroke="none"><circle cx="6" cy="12" r="2.75"/><circle cx="14" cy="9" r="2.75"/><circle cx="22.5" cy="8" r="2.75"/><circle cx="31" cy="9" r="2.75"/><circle cx="39" cy="12" r="2.75"/></g><path d="M 9,26 C 17.5,24.5 30,24.5 36,26 L 38.5,13.5 L 31,25 L 30.7,10.9 L 25.5,24.5 L 22.5,10 L 19.5,24.5 L 14.3,10.9 L 14,25 L 6.5,13.5 L 9,26 z" fill="#000000" stroke-linecap="butt"/><path d="M 9,26 C 9,28 10.5,28 11.5,30 C 12.5,31.5 12.5,31 12,33.5 C 10.5,34.5 10.5,36 10.5,36 C 9,37.5 11,38.5 11,38.5 C 17.5,39.5 27.5,39.5 34,38.5 C 34,38.5 35.5,37.5 34,36 C 34,36 34.5,34.5 33,33.5 C 32.5,31 32.5,31.5 33.5,30 C 34.5,28 36,28 36,26 C 27.5,24.5 17.5,24.5 9,26 z" fill="#000000" stroke-linecap="butt"/><path d="M 11,38.5 A 35,35 1 0 0 34,38.5" fill="none" stroke-linecap="butt"/><path d="M 11,29 A 35,35 1 0 1 34,29" fill="none" stroke="#ffffff"/><path d="M 12.5,31.5 L 32.5,31.5" fill="none" stroke="#ffffff"/><path d="M 11.5,34.5 A 35,35 1 0 0 33.5,34.5" fill="none" stroke="#ffffff"/><path d="M 10.5,37.5 A 35,35 1 0 0 34.5,37.5" fill="none" stroke="#ffffff"/></g></svg>',
       bk: '<svg class="piece-svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 22.5,11.63 L 22.5,6" stroke-linejoin="miter"/><path d="M 22.5,25 C 22.5,25 27,17.5 25.5,14.5 C 25.5,14.5 24.5,12 22.5,12 C 20.5,12 19.5,14.5 19.5,14.5 C 18,17.5 22.5,25 22.5,25" fill="#000000" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M 11.5,37 C 17,40.5 27,40.5 32.5,37 L 32.5,30 C 32.5,30 41.5,25.5 38.5,19.5 C 34.5,13 25,16 22.5,23.5 L 22.5,27 L 22.5,23.5 C 19,16 9.5,13 6.5,19.5 C 3.5,25.5 11.5,29.5 11.5,29.5 L 11.5,37 z" fill="#000000"/><path d="M 20,8 L 25,8" stroke-linejoin="miter"/><path d="M 32,29.5 C 32,29.5 40.5,25.5 38.03,19.85 C 34.15,14 25,18 22.5,24.5 L 22.51,26.6 L 22.5,24.5 C 20,18 9.906,14 6.997,19.85 C 4.5,25.5 11.85,28.85 11.85,28.85" stroke="#ffffff"/><path d="M 11.5,30 C 17,27 27,27 32.5,30 M 11.5,33.5 C 17,30.5 27,30.5 32.5,33.5 M 11.5,37 C 17,34 27,34 32.5,37" stroke="#ffffff"/></g></svg>'
     };
-        function renderLobbyTable(data) {
+
+    function renderLobbyTable(data) {
       const entries = Object.entries(data || {});
       lobbyTableBody.innerHTML = "";
       if (entries.length === 0) {
@@ -1783,6 +1953,389 @@
       refreshDmStudyDropdown();
     });
 
+    // ==========================================
+    // LICHESS-STYLE TEAMS (MAX 50 TEAMS PER USER)
+    // ==========================================
+    function renderTeamsTable(data) {
+      const q = (document.getElementById("teamSearchInput")?.value || "").trim().toLowerCase();
+      const myCount = getMyJoinedTeamsCount();
+      const countLabel = document.getElementById("myTeamsCountLabel");
+      if (countLabel) {
+        countLabel.textContent = isLoggedIn()
+          ? ("Your Teams: " + myCount + " / " + MAX_TEAMS_PER_USER)
+          : "Log in to create or join up to " + MAX_TEAMS_PER_USER + " teams";
+      }
+
+      const entries = Object.entries(data || {})
+        .filter(([, item]) => {
+          if (!q) return true;
+          return (item.name || "").toLowerCase().includes(q) || (item.leaderName || "").toLowerCase().includes(q);
+        })
+        .sort((a, b) => Object.keys(b[1].members || {}).length - Object.keys(a[1].members || {}).length);
+
+      teamsTableBody.innerHTML = "";
+      if (entries.length === 0) {
+        teamsTableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 24px;">No matching teams found.</td></tr>';
+        return;
+      }
+
+      const uid = getMyId();
+      entries.forEach(([teamId, item]) => {
+        const tr = document.createElement("tr");
+        tr.className = "lobby-row";
+        const memberCount = Object.keys(item.members || {}).length;
+        const isApproval = item.joinPolicy === "approval";
+        const isMember = isLoggedIn() && item.members && item.members[uid];
+        const isPending = isLoggedIn() && item.joinRequests && item.joinRequests[uid];
+
+        tr.innerHTML =
+          '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(item.name || "Team") +
+          (isMember ? ' <span class="badge public" style="margin-left:5px;">Joined</span>' : '') +
+          (isPending ? ' <span class="badge collab" style="margin-left:5px;">Pending</span>' : '') + '</td>' +
+          '<td>' + escapeHtml(item.leaderName || "Leader") + '</td>' +
+          '<td><span class="badge ' + (isApproval ? "private" : "public") + '">' + (isApproval ? "Approval" : "Open") + '</span></td>' +
+          '<td>' + memberCount + '</td>' +
+          '<td><button class="open-team-btn" data-id="' + teamId + '">Open Team</button></td>';
+        teamsTableBody.appendChild(tr);
+      });
+      document.querySelectorAll(".open-team-btn").forEach(btn => btn.onclick = () => enterTeamRoom(btn.dataset.id));
+    }
+
+    document.getElementById("teamSearchInput").oninput = () => renderTeamsTable(latestTeamsSnapshot);
+
+    db.ref("teams").on("value", (snap) => {
+      latestTeamsSnapshot = snap.val() || {};
+      renderTeamsTable(latestTeamsSnapshot);
+      if (typeof refreshTeamBattlePicker === "function") refreshTeamBattlePicker();
+    });
+
+    document.getElementById("createTeamBtn").onclick = async () => {
+      if (!isLoggedIn()) {
+        openAuthModal("Log in or register a free account to create a team.");
+        return;
+      }
+      if (getMyJoinedTeamsCount() >= MAX_TEAMS_PER_USER) {
+        alert("You have reached the maximum limit of " + MAX_TEAMS_PER_USER + " teams per user. Leave a team before creating a new one.");
+        return;
+      }
+
+      const nameInput = document.getElementById("teamNameInput");
+      const descInput = document.getElementById("teamDescInput");
+      const policySelect = document.getElementById("teamJoinPolicySelect");
+
+      const name = nameInput.value.trim().substring(0, 36);
+      if (name.length < 3) {
+        alert("Team name must be at least 3 characters.");
+        return;
+      }
+      const desc = (descInput.value.trim() || "Official Clean Chess team.").substring(0, 140);
+      const joinPolicy = policySelect.value === "approval" ? "approval" : "open";
+
+      nameInput.value = "";
+      descInput.value = "";
+
+      const ref = db.ref("teams").push();
+      const teamId = ref.key;
+      const uid = getMyId();
+      const leaderProof = await getUserProof();
+
+      await ref.set({
+        name,
+        description: desc,
+        joinPolicy,
+        announcement: "",
+        leaderId: uid,
+        leaderName: getNick(),
+        leaderProof,
+        createdAt: firebase.database.ServerValue.TIMESTAMP,
+        members: {
+          [uid]: { name: getNick(), role: "leader", joinedAt: firebase.database.ServerValue.TIMESTAMP }
+        },
+        joinRequests: {}
+      });
+      enterTeamRoom(teamId);
+    };
+
+    function enterTeamRoom(teamId) {
+      activeTeamId = teamId;
+      document.getElementById("teamsListSubView").classList.add("hidden");
+      document.getElementById("teamRoomSubView").classList.remove("hidden");
+
+      if (activeTeamRef) activeTeamRef.off();
+      activeTeamRef = db.ref("teams/" + teamId);
+      activeTeamRef.on("value", (snap) => {
+        const t = snap.val();
+        if (!t) {
+          leaveTeamRoom();
+          return;
+        }
+        currentTeamData = t;
+        refreshAllChatPermissionsUI();
+        renderActiveTeamRoom();
+      });
+
+      if (activeTeamChatRef) activeTeamChatRef.off();
+      activeTeamChatRef = db.ref("teamChats/" + teamId);
+      activeTeamChatRef.on("value", (snap) => renderTeamChatMessages(snap.val()));
+    }
+
+    function leaveTeamRoom() {
+      if (activeTeamRef) activeTeamRef.off();
+      if (activeTeamChatRef) activeTeamChatRef.off();
+      activeTeamId = null;
+      currentTeamData = null;
+      document.getElementById("teamRoomSubView").classList.add("hidden");
+      document.getElementById("teamsListSubView").classList.remove("hidden");
+    }
+
+    document.getElementById("backToTeamsListBtn").onclick = () => leaveTeamRoom();
+
+    function renderActiveTeamRoom() {
+      if (!currentTeamData) return;
+      const t = currentTeamData;
+      const uid = getMyId();
+      const leader = isTeamLeader();
+      const member = isTeamMember(t);
+      const pending = isLoggedIn() && t.joinRequests && t.joinRequests[uid];
+      const isApproval = t.joinPolicy === "approval";
+      const memberEntries = Object.entries(t.members || {});
+
+      document.getElementById("roomTeamTitle").textContent = t.name || "Team";
+      document.getElementById("roomTeamDesc").textContent = t.description || "";
+      const polBadge = document.getElementById("roomTeamPolicyBadge");
+      polBadge.textContent = isApproval ? "Approval Required" : "Open";
+      polBadge.className = "badge " + (isApproval ? "private" : "public");
+      document.getElementById("roomTeamMemberCount").textContent = memberEntries.length + (memberEntries.length === 1 ? " member" : " members");
+
+      const joinBtn = document.getElementById("teamJoinOrRequestBtn");
+      const leaveBtn = document.getElementById("teamLeaveBtn");
+      const announceBtn = document.getElementById("teamEditAnnounceBtn");
+      const togglePolBtn = document.getElementById("teamTogglePolicyBtn");
+      const deleteBtn = document.getElementById("teamDeleteBtn");
+
+      if (!isLoggedIn()) {
+        joinBtn.classList.remove("hidden");
+        joinBtn.disabled = false;
+        joinBtn.textContent = "Login to Join";
+        leaveBtn.classList.add("hidden");
+      } else if (member) {
+        joinBtn.classList.add("hidden");
+        leaveBtn.classList.toggle("hidden", leader);
+      } else if (pending) {
+        joinBtn.classList.remove("hidden");
+        joinBtn.disabled = true;
+        joinBtn.textContent = "Request Pending...";
+        leaveBtn.classList.add("hidden");
+      } else {
+        joinBtn.classList.remove("hidden");
+        joinBtn.disabled = false;
+        joinBtn.textContent = isApproval ? "Request to Join" : "Join Team";
+        leaveBtn.classList.add("hidden");
+      }
+
+      announceBtn.classList.toggle("hidden", !leader);
+      togglePolBtn.classList.toggle("hidden", !leader);
+      deleteBtn.classList.toggle("hidden", !leader);
+
+      const annBox = document.getElementById("teamAnnounceBanner");
+      if (t.announcement && t.announcement.trim()) {
+        document.getElementById("teamAnnounceText").textContent = t.announcement.trim();
+        annBox.classList.remove("hidden");
+      } else {
+        annBox.classList.add("hidden");
+      }
+
+      const reqSec = document.getElementById("teamRequestsSection");
+      const reqBody = document.getElementById("teamRequestsBody");
+      const reqEntries = Object.entries(t.joinRequests || {});
+      if (leader && reqEntries.length > 0) {
+        reqSec.classList.remove("hidden");
+        reqBody.innerHTML = "";
+        reqEntries.forEach(([reqUid, reqObj]) => {
+          const tr = document.createElement("tr");
+          const rBadge = getPlayerRatingBadgeHtml(reqUid, 180, 0);
+          tr.innerHTML =
+            '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(reqObj.name || reqUid) + '</td>' +
+            '<td>' + (rBadge || "1500?") + '</td>' +
+            '<td style="display:flex; gap:6px;">' +
+              '<button class="approve-req-btn" data-uid="' + reqUid + '" style="padding:4px 10px; font-size:0.8rem;">Accept</button>' +
+              '<button class="danger decline-req-btn" data-uid="' + reqUid + '" style="padding:4px 10px; font-size:0.8rem;">Decline</button>' +
+            '</td>';
+          reqBody.appendChild(tr);
+        });
+        reqBody.querySelectorAll(".approve-req-btn").forEach(btn => btn.onclick = () => approveTeamJoinRequest(btn.dataset.uid));
+        reqBody.querySelectorAll(".decline-req-btn").forEach(btn => btn.onclick = () => declineTeamJoinRequest(btn.dataset.uid));
+      } else {
+        reqSec.classList.add("hidden");
+      }
+
+      const membersBody = document.getElementById("teamMembersBody");
+      membersBody.innerHTML = "";
+      memberEntries.sort((a, b) => (a[0] === t.leaderId ? -1 : (b[0] === t.leaderId ? 1 : 0)));
+      memberEntries.forEach(([mUid, mObj]) => {
+        const tr = document.createElement("tr");
+        const isLdr = mUid === t.leaderId;
+        const rBadge = getPlayerRatingBadgeHtml(mUid, 180, 0);
+        tr.innerHTML =
+          '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(mObj.name || mUid) + '</td>' +
+          '<td>' + (isLdr ? '<span class="badge gold">Leader</span>' : '<span class="badge">Member</span>') + '</td>' +
+          '<td>' + (rBadge || "1500?") + '</td>' +
+          '<td>' + (leader && !isLdr
+            ? '<button class="danger kick-member-btn" data-uid="' + mUid + '" style="padding:4px 9px; font-size:0.78rem;">Kick</button>'
+            : '—') + '</td>';
+        membersBody.appendChild(tr);
+      });
+      membersBody.querySelectorAll(".kick-member-btn").forEach(btn => btn.onclick = () => kickTeamMember(btn.dataset.uid));
+    }
+
+    document.getElementById("teamJoinOrRequestBtn").onclick = async () => {
+      if (!activeTeamId || !currentTeamData) return;
+      if (!isLoggedIn()) {
+        openAuthModal("Log in or register a free account to join teams.");
+        return;
+      }
+      if (getMyJoinedTeamsCount() >= MAX_TEAMS_PER_USER) {
+        alert("You have reached the maximum limit of " + MAX_TEAMS_PER_USER + " teams per user.");
+        return;
+      }
+      const uid = getMyId();
+      if (currentTeamData.joinPolicy === "approval") {
+        await db.ref("teams/" + activeTeamId + "/joinRequests/" + uid).set({
+          name: getNick(),
+          requestedAt: firebase.database.ServerValue.TIMESTAMP
+        });
+      } else {
+        await db.ref("teams/" + activeTeamId + "/members/" + uid).set({
+          name: getNick(),
+          role: "member",
+          joinedAt: firebase.database.ServerValue.TIMESTAMP
+        });
+      }
+    };
+
+    document.getElementById("teamLeaveBtn").onclick = async () => {
+      if (!activeTeamId || !currentTeamData || !isLoggedIn() || isTeamLeader()) return;
+      if (!confirm("Leave this team?")) return;
+      await db.ref("teams/" + activeTeamId + "/members/" + getMyId()).remove();
+    };
+
+    async function approveTeamJoinRequest(targetUid) {
+      if (!activeTeamId || !currentTeamData || !isTeamLeader()) return;
+      const reqObj = currentTeamData.joinRequests?.[targetUid];
+      if (!reqObj) return;
+      const userTeamsCount = Object.values(latestTeamsSnapshot || {}).filter(t => t && t.members && t.members[targetUid]).length;
+      if (userTeamsCount >= MAX_TEAMS_PER_USER) {
+        alert((reqObj.name || "That player") + " is already in " + MAX_TEAMS_PER_USER + " teams (maximum allowed).");
+        return;
+      }
+      await db.ref("teams/" + activeTeamId + "/members/" + targetUid).set({
+        name: reqObj.name || targetUid,
+        role: "member",
+        joinedAt: firebase.database.ServerValue.TIMESTAMP
+      });
+      await db.ref("teams/" + activeTeamId + "/joinRequests/" + targetUid).remove();
+    }
+
+    async function declineTeamJoinRequest(targetUid) {
+      if (!activeTeamId || !isTeamLeader()) return;
+      await db.ref("teams/" + activeTeamId + "/joinRequests/" + targetUid).remove();
+    }
+
+    async function kickTeamMember(targetUid) {
+      if (!activeTeamId || !isTeamLeader() || targetUid === currentTeamData?.leaderId) return;
+      if (!confirm("Remove this member from the team?")) return;
+      await db.ref("teams/" + activeTeamId + "/members/" + targetUid).remove();
+    }
+
+    document.getElementById("teamEditAnnounceBtn").onclick = async () => {
+      if (!activeTeamId || !currentTeamData || !isTeamLeader()) return;
+      const nextText = prompt("Team Leader Announcement (leave blank to clear):", currentTeamData.announcement || "");
+      if (nextText === null) return;
+      await db.ref("teams/" + activeTeamId).update({ announcement: nextText.trim().substring(0, 220) });
+    };
+
+    document.getElementById("teamTogglePolicyBtn").onclick = async () => {
+      if (!activeTeamId || !currentTeamData || !isTeamLeader()) return;
+      const nextPolicy = currentTeamData.joinPolicy === "approval" ? "open" : "approval";
+      await db.ref("teams/" + activeTeamId).update({ joinPolicy: nextPolicy });
+    };
+
+    document.getElementById("teamDeleteBtn").onclick = async () => { if (!activeTeamId || !isTeamLeader()) return;
+if (!confirm("Delete this team permanently?")) return;
+const tId = activeTeamId;
+await db.ref("teamChats/" + tId).remove();
+await db.ref("teams/" + tId).remove();
+leaveTeamRoom();
+};
+function renderTeamChatMessages(msgs) {
+const box = document.getElementById("teamChatMessages");
+const uid = getMyId();
+box.innerHTML = '<div class="chat-msg system">Welcome to the team room!</div>';
+if (msgs) {
+Object.values(msgs).forEach((m) => {
+const div = document.createElement("div");
+div.className = "chat-msg" + (m.senderId === uid ? " me" : "");
+const isLdr = currentTeamData && m.senderId === currentTeamData.leaderId;
+const roleTag = isLdr ? ' <span class="badge gold" style="padding:1px 5px; font-size:0.68rem;">Leader</span>' : '';
+div.innerHTML = '<span class="sender">' + escapeHtml(m.senderName) + roleTag + ':</span><span>' + escapeHtml(m.text) + '</span>';
+appendModButtons(div, m.senderName, false);
+box.appendChild(div);
+});
+}
+box.scrollTop = box.scrollHeight;
+}
+document.getElementById("teamChatForm").onsubmit = async (e) => {
+e.preventDefault();
+if (!isLoggedIn() || !activeTeamId || !isTeamMember(currentTeamData)) return;
+if (getMyGlobalBanUntil() > 0) return;
+const input = document.getElementById("teamChatInput");
+const text = input.value.trim();
+if (!text) return;
+input.value = "";
+await db.ref("teamChats/" + activeTeamId).push({
+senderId: getMyId(),
+senderName: getNick(),
+text: text.substring(0, 200),
+ts: firebase.database.ServerValue.TIMESTAMP
+});
+};
+    // ==========================================
+    // ARENA TOURNAMENTS & TEAM BATTLES
+    // ==========================================
+    const tourneyModeSelect = document.getElementById("tourneyModeSelect");
+    const teamBattlePickerWrap = document.getElementById("teamBattlePickerWrap");
+    const teamBattleCheckboxes = document.getElementById("teamBattleCheckboxes");
+
+    function refreshTeamBattlePicker() {
+      if (!teamBattleCheckboxes) return;
+      const checkedSet = new Set(Array.from(teamBattleCheckboxes.querySelectorAll("input:checked")).map(cb => cb.value));
+      teamBattleCheckboxes.innerHTML = "";
+      const allTeams = Object.entries(latestTeamsSnapshot || {});
+      if (allTeams.length === 0) {
+        teamBattleCheckboxes.innerHTML = '<span style="font-size:0.8rem; color:#8c8a86;">Create at least 2 teams in the Teams tab first.</span>';
+        return;
+      }
+      allTeams.forEach(([teamId, teamObj]) => {
+        const label = document.createElement("label");
+        label.className = "team-check-chip";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.value = teamId;
+        cb.checked = checkedSet.has(teamId);
+        const span = document.createElement("span");
+        span.textContent = (teamObj.name || "Team") + " (" + Object.keys(teamObj.members || {}).length + ")";
+        label.appendChild(cb);
+        label.appendChild(span);
+        teamBattleCheckboxes.appendChild(label);
+      });
+    }
+
+    tourneyModeSelect.onchange = () => {
+      const isTeamMode = tourneyModeSelect.value === "team";
+      teamBattlePickerWrap.classList.toggle("hidden", !isTeamMode);
+      if (isTeamMode) refreshTeamBattlePicker();
+    };
+
     function renderTourneysTable(data) {
       const entries = Object.entries(data || {}).sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
       tourneyTableBody.innerHTML = "";
@@ -1798,9 +2351,11 @@
         const playerCount = Object.keys(item.players || {}).length;
         const isEnded = now >= (item.endsAt || 0);
         const isMine = isLoggedIn() && item.hostId === getMyId();
+        const isTeamBattle = item.mode === "team";
 
         tr.innerHTML =
-          '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(item.title || "Arena") + '</td>' +
+          '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(item.title || "Arena") +
+          (isTeamBattle ? ' <span class="badge collab" style="margin-left:5px;">Team Battle</span>' : '') + '</td>' +
           '<td>' + escapeHtml(item.hostName || "Host") + '</td>' +
           '<td>' + mins + '+' + (item.inc || 0) + ' (' + (item.durationMins || 30) + 'm)</td>' +
           '<td>' + playerCount + '</td>' +
@@ -1830,8 +2385,24 @@
 
     document.getElementById("createTourneyBtn").onclick = async () => {
       if (!isLoggedIn()) { openAuthModal("Log in or register a free account to create an arena tournament."); return; }
+      const mode = tourneyModeSelect.value === "team" ? "team" : "individual";
+      let battleTeams = null;
+
+      if (mode === "team") {
+        const selectedIds = Array.from(teamBattleCheckboxes.querySelectorAll("input:checked")).map(cb => cb.value);
+        if (selectedIds.length < 2) {
+          alert("Please select at least 2 competing teams for a Team Battle.");
+          return;
+        }
+        battleTeams = {};
+        selectedIds.forEach((id) => {
+          battleTeams[id] = { name: latestTeamsSnapshot[id]?.name || "Team" };
+        });
+      }
+
       const titleInput = document.getElementById("tourneyTitleInput");
-      const title = (titleInput.value.trim() || (getNick() + "'s Arena")).substring(0, 36);
+      const defaultTitle = mode === "team" ? (getNick() + "'s Team Battle") : (getNick() + "'s Arena");
+      const title = (titleInput.value.trim() || defaultTitle).substring(0, 36);
       const parts = document.getElementById("tourneyTimeSelect").value.split("|");
       const time = parseInt(parts[0], 10) || 180;
       const inc = parseInt(parts[1], 10) || 0;
@@ -1843,12 +2414,22 @@
       const hostProof = await getUserProof();
       const uid = getMyId();
 
+      const initialPlayers = {};
+      if (mode === "individual") {
+        initialPlayers[uid] = { name: getNick(), score: 0, wins: 0, draws: 0, losses: 0, streak: 0, status: "idle" };
+      } else {
+        const myEligibleTeamId = Object.keys(battleTeams).find(tid => latestTeamsSnapshot[tid]?.members?.[uid]);
+        if (myEligibleTeamId) {
+          initialPlayers[uid] = { name: getNick(), teamId: myEligibleTeamId, score: 0, wins: 0, draws: 0, losses: 0, streak: 0, status: "idle" };
+        }
+      }
+
       await ref.set({
-        title, hostId: uid, hostName: getNick(), hostProof, time, inc, durationMins,
+        title, mode, battleTeams, hostId: uid, hostName: getNick(), hostProof, time, inc, durationMins,
         createdAt: firebase.database.ServerValue.TIMESTAMP,
         endsAt: serverNow() + durationMins * 60 * 1000,
         waitingPlayer: null,
-        players: { [uid]: { name: getNick(), score: 0, wins: 0, draws: 0, losses: 0, streak: 0, status: "idle" } }
+        players: initialPlayers
       });
       enterTournamentRoom(tId);
     };
@@ -1913,12 +2494,33 @@
       const uid = getMyId();
       const mins = Math.floor((t.time || 180) / 60);
       const isEnded = serverNow() >= (t.endsAt || 0);
+      const isTeamBattle = t.mode === "team" && t.battleTeams;
       const me = isLoggedIn() ? t.players?.[uid] : null;
       const isQueued = Boolean(t.waitingPlayer && t.waitingPlayer.id === uid);
 
-      document.getElementById("roomTourneyTitle").textContent = t.title || "Arena Tournament";
+      document.getElementById("roomTourneyTitle").textContent = (t.title || "Arena Tournament") + (isTeamBattle ? " (Team Battle)" : "");
       document.getElementById("roomTourneyMeta").textContent = mins + "+" + (t.inc || 0) + " • " + (t.durationMins || 30) + "m Arena • Hosted by " + (t.hostName || "Host");
       document.getElementById("deleteTourneyBtn").classList.toggle("hidden", !isTourneyHost());
+
+      const teamChoiceSel = document.getElementById("tourneyTeamChoiceSelect");
+      const eligibleTeams = isTeamBattle && isLoggedIn()
+        ? Object.entries(t.battleTeams).filter(([tid]) => latestTeamsSnapshot[tid]?.members?.[uid])
+        : [];
+
+      if (isTeamBattle && !isEnded && isLoggedIn() && !me && eligibleTeams.length > 0) {
+        const prevVal = teamChoiceSel.value;
+        teamChoiceSel.innerHTML = "";
+        eligibleTeams.forEach(([tid, tMeta]) => {
+          const opt = document.createElement("option");
+          opt.value = tid;
+          opt.textContent = "Play for: " + (tMeta.name || latestTeamsSnapshot[tid]?.name || "Team");
+          if (tid === prevVal) opt.selected = true;
+          teamChoiceSel.appendChild(opt);
+        });
+        teamChoiceSel.classList.remove("hidden");
+      } else {
+        teamChoiceSel.classList.add("hidden");
+      }
 
       const actionBtn = document.getElementById("tourneyActionBtn");
       const withdrawBtn = document.getElementById("tourneyWithdrawBtn");
@@ -1930,25 +2532,71 @@
         statusBanner.textContent = "Tournament finished! Final standings are below.";
       } else if (!isLoggedIn()) {
         actionBtn.classList.remove("hidden");
+        actionBtn.disabled = false;
         actionBtn.textContent = "Login to Compete";
         withdrawBtn.classList.add("hidden");
         statusBanner.textContent = "Guests cannot enter tournaments. Log in or register a free account to join!";
+      } else if (isTeamBattle && !me && eligibleTeams.length === 0) {
+        actionBtn.classList.remove("hidden");
+        actionBtn.disabled = true;
+        actionBtn.textContent = "Not in Participating Team";
+        withdrawBtn.classList.add("hidden");
+        statusBanner.textContent = "Join one of the competing teams in the Teams tab to play in this Team Battle!";
       } else if (me && me.status === "playing" && me.activeGameId) {
         actionBtn.classList.remove("hidden");
+        actionBtn.disabled = false;
         actionBtn.textContent = "Return to Game";
         withdrawBtn.classList.add("hidden");
         statusBanner.textContent = "Your tournament match is live!";
       } else if (isQueued) {
         actionBtn.classList.add("hidden");
         withdrawBtn.classList.remove("hidden");
-        statusBanner.textContent = "Searching for an opponent in the pairing queue...";
+        statusBanner.textContent = isTeamBattle
+          ? "Searching for an opponent from an opposing team..."
+          : "Searching for an opponent in the pairing queue...";
       } else {
         actionBtn.classList.remove("hidden");
+        actionBtn.disabled = false;
         actionBtn.textContent = me ? "Find Next Match" : "Join & Play";
         withdrawBtn.classList.add("hidden");
         statusBanner.textContent = me
           ? "Paused. Click Find Next Match whenever you're ready for your next opponent!"
           : "Click Join & Play to enter the arena and get paired automatically!";
+      }
+
+      const tbWrap = document.getElementById("teamBattleStandingsWrap");
+      const tbBody = document.getElementById("teamBattleStandingsBody");
+      if (isTeamBattle) {
+        tbWrap.classList.remove("hidden");
+        const teamStats = {};
+        Object.entries(t.battleTeams).forEach(([tid, tMeta]) => {
+          teamStats[tid] = {
+            id: tid,
+            name: latestTeamsSnapshot[tid]?.name || tMeta.name || "Team",
+            score: 0,
+            playersCount: 0
+          };
+        });
+        Object.values(t.players || {}).forEach((p) => {
+          if (p.teamId && teamStats[p.teamId]) {
+            teamStats[p.teamId].score += (p.score || 0);
+            teamStats[p.teamId].playersCount += 1;
+          }
+        });
+        const sortedTeams = Object.values(teamStats).sort((a, b) => b.score - a.score);
+        tbBody.innerHTML = "";
+        sortedTeams.forEach((ts, idx) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML =
+            '<td><b>' + (idx + 1) + '</b></td>' +
+            '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(ts.name) +
+            (isEnded && idx === 0 ? ' <span class="badge gold" style="margin-left:5px;">&#127942; Winner</span>' : '') + '</td>' +
+            '<td><b style="color:#b6f279;">' + ts.score + '</b></td>' +
+            '<td>' + ts.playersCount + '</td>';
+          tbBody.appendChild(tr);
+        });
+      } else {
+        tbWrap.classList.add("hidden");
       }
 
       const standingsBody = document.getElementById("tourneyStandingsBody");
@@ -1969,10 +2617,13 @@
             : (p.status === "playing" ? '<span class="badge public">Playing</span>' : (isWaiting ? '<span class="badge collab">Pairing...</span>' : "Ready"));
           const streakBadge = (p.streak || 0) >= 2 ? '<span class="streak-fire">&#128293;' + p.streak + '</span>' : '';
           const ratingBadge = getPlayerRatingBadgeHtml(pId, t.time, t.inc);
+          const teamTag = isTeamBattle && p.teamId
+            ? ' <span class="badge" style="font-size:0.72rem; margin-left:4px;">' + escapeHtml(latestTeamsSnapshot[p.teamId]?.name || t.battleTeams?.[p.teamId]?.name || "Team") + '</span>'
+            : '';
 
           tr.innerHTML =
             '<td><b>' + (idx + 1) + '</b></td>' +
-            '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(p.name) + ratingBadge + streakBadge + '</td>' +
+            '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(p.name) + ratingBadge + teamTag + streakBadge + '</td>' +
             '<td><b style="color:#b6f279;">' + (p.score || 0) + '</b></td>' +
             '<td>' + (p.wins || 0) + ' / ' + (p.draws || 0) + ' / ' + (p.losses || 0) + '</td>' +
             '<td>' + statusLabel + '</td>';
@@ -1991,7 +2642,9 @@
       if (serverNow() >= (currentTourneyData.endsAt || 0)) return;
 
       const uid = getMyId();
+      const isTeamBattle = currentTourneyData.mode === "team" && currentTourneyData.battleTeams;
       const me = currentTourneyData.players?.[uid];
+
       if (me && me.status === "playing" && me.activeGameId) {
         const gSnap = await db.ref("games/" + me.activeGameId).once("value");
         const g = gSnap.val();
@@ -1999,6 +2652,16 @@
           enterGame(me.activeGameId, g.white?.id === uid ? "w" : "b");
           return;
         }
+      }
+
+      let chosenTeamId = me?.teamId || null;
+      if (isTeamBattle && !chosenTeamId) {
+        const selVal = document.getElementById("tourneyTeamChoiceSelect").value;
+        if (!selVal || !currentTourneyData.battleTeams[selVal] || !latestTeamsSnapshot[selVal]?.members?.[uid]) {
+          alert("You must be a member of one of the competing teams to enter this Team Battle.");
+          return;
+        }
+        chosenTeamId = selVal;
       }
 
       const myName = getNick();
@@ -2009,13 +2672,23 @@
         if (!t || serverNow() >= (t.endsAt || 0)) return t;
         if (!t.players) t.players = {};
         if (!t.players[uid]) {
-          t.players[uid] = { name: myName, score: 0, wins: 0, draws: 0, losses: 0, streak: 0, status: "idle" };
+          t.players[uid] = {
+            name: myName,
+            teamId: chosenTeamId || null,
+            score: 0, wins: 0, draws: 0, losses: 0, streak: 0,
+            status: "idle"
+          };
         }
+        const myTeamId = t.players[uid].teamId || chosenTeamId || null;
         t.players[uid].status = "idle";
         t.players[uid].activeGameId = null;
 
-        if (!t.waitingPlayer || t.waitingPlayer.id === uid) {
-          t.waitingPlayer = { id: uid, name: myName };
+        const sameTeamConflict = isTeamBattle && t.waitingPlayer && t.waitingPlayer.teamId && t.waitingPlayer.teamId === myTeamId;
+
+        if (!t.waitingPlayer || t.waitingPlayer.id === uid || sameTeamConflict) {
+          if (!t.waitingPlayer || t.waitingPlayer.id === uid) {
+            t.waitingPlayer = { id: uid, name: myName, teamId: myTeamId };
+          }
           pairedOpponent = null;
         } else {
           pairedOpponent = t.waitingPlayer;
@@ -2127,13 +2800,14 @@
           p.score = (p.score || 0) + pts;
           p.streak = prevStreak + 1;
         } else {
- p.losses = (p.losses || 0) + 1;
+          p.losses = (p.losses || 0) + 1;
           p.streak = 0;
         }
         return p;
       });
     }
-        async function recordGlicko2Outcome(g) {
+
+    async function recordGlicko2Outcome(g) {
       if (!isLoggedIn() || !loggedInUser || !g || g.status !== "finished" || eloResultReported) return;
       const wId = g.white?.id || "";
       const bId = g.black?.id || "";
@@ -2717,6 +3391,7 @@
       });
       enterStudy(studyId);
     };
+
     function renderCollaboratorsUI() {
       if (!currentStudyData) return;
       const owner = isStudyOwner();
@@ -3225,7 +3900,7 @@
           }
 
           if (selectedSq === sqName) sqDiv.classList.add("selected");
-                    if (premove && (premove.from === sqName || premove.to === sqName)) sqDiv.classList.add("premove");
+          if (premove && (premove.from === sqName || premove.to === sqName)) sqDiv.classList.add("premove");
           if (legalTargets.includes(sqName)) sqDiv.classList.add(piece ? "hint-capture" : "hint");
           if (lastMoveObj && (lastMoveObj.from === sqName || lastMoveObj.to === sqName)) sqDiv.classList.add("last-move");
           if (piece && piece.type === "k" && piece.color === inCheckColor) sqDiv.classList.add("in-check");
@@ -3709,7 +4384,6 @@
       puzzleState.solved = false;
       puzzleState.failed = false;
 
-      // Lichess puzzle convention: moves[0] is the opponent's setup move before the player solves
       if (puzzleState.solutionMoves.length > 1) {
         const setupUci = parseUciMove(puzzleState.solutionMoves[0]);
         if (setupUci) {
@@ -3760,7 +4434,7 @@
       const playedUci = candidateMove.from + candidateMove.to + (candidateMove.promotion || "");
       const isMate = puzzleState.chess.in_checkmate();
 
-          if (playedUci.toLowerCase() === expectedUci.toLowerCase() || isMate) {
+      if (playedUci.toLowerCase() === expectedUci.toLowerCase() || isMate) {
         puzzleState.lastMove = { from: candidateMove.from, to: candidateMove.to };
         puzzleState.selectedSq = null;
         puzzleState.legalTargets = [];
@@ -3776,7 +4450,6 @@
           return;
         }
 
-        // Play opponent reply automatically
         puzzleStatusBox.textContent = "Best move! Keep going...";
         renderPuzzleBoard();
 
@@ -3822,84 +4495,74 @@
           openPuzzlePromoModal(puzzleState.selectedSq, sqName, puzzleState.playerColor);
           return;
         }
-        attemptPuzzleUserMove(puzzleState.selectedSq, sqName, undefined);
-        return;
-      }
-
-      const piece = puzzleState.chess.get(sqName);
-      if (piece && piece.color === puzzleState.playerColor) {
-        puzzleState.selectedSq = sqName;
-        puzzleState.legalTargets = puzzleState.chess.moves({ square: sqName, verbose: true }).map(m => m.to);
-      } else {
-        puzzleState.selectedSq = null;
-        puzzleState.legalTargets = [];
-      }
-      renderPuzzleBoard();
-    }
-
-    async function loadNextPuzzle() {
-      const theme = document.getElementById("puzzleThemeSelect").value;
-      const minRating = document.getElementById("puzzleMinRating").value.trim();
-      const maxRating = document.getElementById("puzzleMaxRating").value.trim();
-
-      const params = new URLSearchParams();
-      if (theme) params.set("theme", theme);
-      if (minRating) params.set("minRating", minRating);
-      if (maxRating) params.set("maxRating", maxRating);
-      if (puzzleState.seenIds.length > 0) params.set("exclude", puzzleState.seenIds.slice(-20).join(","));
-
-      puzzleStatusBox.style.borderLeftColor = "var(--accent)";
-      puzzleStatusBox.textContent = "Fetching puzzle from Cloudflare D1...";
-
-      try {
-        const qs = params.toString();
-        const res = await fetch(PUZZLE_API_BASE + "/puzzles/random" + (qs ? "?" + qs : ""));
-        if (!res.ok) {
-          const errText = await res.text();
-          throw new Error("API " + res.status + ": " + errText);
-        }
-        const data = await res.json();
-        const puzzleObj = data.puzzle || data;
-        if (!puzzleObj || !puzzleObj.fen || !puzzleObj.moves) {
-          throw new Error("No matching puzzle found for those filters.");
-        }
-        if (puzzleObj.id && !puzzleState.seenIds.includes(puzzleObj.id)) {
-          puzzleState.seenIds.push(puzzleObj.id);
-        }
-        setupLoadedPuzzle(puzzleObj);
-      } catch (err) {
-        puzzleStatusBox.style.borderLeftColor = "#d94343";
-        puzzleStatusBox.textContent = "Could not load puzzle: " + err.message;
-      }
-    }
-
-    document.getElementById("loadPuzzleBtn").onclick = () => loadNextPuzzle();
-    document.getElementById("puzzleNextBtn").onclick = () => loadNextPuzzle();
-    document.getElementById("puzzleFlipBtn").onclick = () => {
-      puzzleState.orientation = puzzleState.orientation === "w" ? "b" : "w";
-      renderPuzzleBoard();
-    };
-    document.getElementById("puzzleRetryBtn").onclick = () => {
-      if (puzzleState.currentPuzzle) setupLoadedPuzzle(puzzleState.currentPuzzle);
-    };
-    puzzleHintBtn.onclick = () => {
-      if (!puzzleState.currentPuzzle || puzzleState.solved) return;
-      const nextUci = parseUciMove(puzzleState.solutionMoves[puzzleState.moveIndex]);
-      if (!nextUci) return;
-      puzzleState.selectedSq = nextUci.from;
-      puzzleState.legalTargets = [nextUci.to];
-      puzzleStatusBox.textContent = "Hint: Move the piece on " + nextUci.from + ".";
-      renderPuzzleBoard();
-    };
-    puzzleSolutionBtn.onclick = () => {
-      if (!puzzleState.currentPuzzle || puzzleState.solved) return;
-      const nextUci = parseUciMove(puzzleState.solutionMoves[puzzleState.moveIndex]);
-      if (!nextUci) return;
-      attemptPuzzleUserMove(nextUci.from, nextUci.to, nextUci.promotion);
-    };
-
-    renderPuzzleBoard();
-  })();
-</script>
-</body>
-</html>
+attemptPuzzleUserMove(puzzleState.selectedSq, sqName, undefined);
+return;
+}
+const piece = puzzleState.chess.get(sqName);
+if (piece && piece.color === puzzleState.playerColor) {
+puzzleState.selectedSq = sqName;
+puzzleState.legalTargets = puzzleState.chess.moves({ square: sqName, verbose: true }).map(m => m.to);
+} else {
+puzzleState.selectedSq = null;
+puzzleState.legalTargets = [];
+}
+renderPuzzleBoard();
+}
+async function loadNextPuzzle() {
+const theme = document.getElementById("puzzleThemeSelect").value;
+const minRating = document.getElementById("puzzleMinRating").value.trim();
+const maxRating = document.getElementById("puzzleMaxRating").value.trim();
+const params = new URLSearchParams();
+if (theme) params.set("theme", theme);
+if (minRating) params.set("minRating", minRating);
+if (maxRating) params.set("maxRating", maxRating);
+if (puzzleState.seenIds.length > 0) params.set("exclude", puzzleState.seenIds.slice(-20).join(","));
+puzzleStatusBox.style.borderLeftColor = "var(--accent)";
+puzzleStatusBox.textContent = "Fetching puzzle from Cloudflare D1...";
+try {
+const qs = params.toString();
+const res = await fetch(PUZZLE_API_BASE + "/puzzles/random" + (qs ? "?" + qs : ""));
+if (!res.ok) {
+const errText = await res.text();
+throw new Error("API " + res.status + ": " + errText);
+}
+const data = await res.json();
+const puzzleObj = data.puzzle || data;
+if (!puzzleObj || !puzzleObj.fen || !puzzleObj.moves) {
+throw new Error("No matching puzzle found for those filters.");
+}
+if (puzzleObj.id && !puzzleState.seenIds.includes(puzzleObj.id)) {
+puzzleState.seenIds.push(puzzleObj.id);
+}
+setupLoadedPuzzle(puzzleObj);
+} catch (err) {
+puzzleStatusBox.style.borderLeftColor = "#d94343";
+puzzleStatusBox.textContent = "Could not load puzzle: " + err.message;
+}
+}
+document.getElementById("loadPuzzleBtn").onclick = () => loadNextPuzzle();
+document.getElementById("puzzleNextBtn").onclick = () => loadNextPuzzle();
+document.getElementById("puzzleFlipBtn").onclick = () => {
+puzzleState.orientation = puzzleState.orientation === "w" ? "b" : "w";
+renderPuzzleBoard();
+};
+document.getElementById("puzzleRetryBtn").onclick = () => {
+if (puzzleState.currentPuzzle) setupLoadedPuzzle(puzzleState.currentPuzzle);
+};
+puzzleHintBtn.onclick = () => {
+if (!puzzleState.currentPuzzle || puzzleState.solved) return;
+const nextUci = parseUciMove(puzzleState.solutionMoves[puzzleState.moveIndex]);
+if (!nextUci) return;
+puzzleState.selectedSq = nextUci.from;
+puzzleState.legalTargets = [nextUci.to];
+puzzleStatusBox.textContent = "Hint: Move the piece on " + nextUci.from + ".";
+renderPuzzleBoard();
+};
+puzzleSolutionBtn.onclick = () => {
+if (!puzzleState.currentPuzzle || puzzleState.solved) return;
+const nextUci = parseUciMove(puzzleState.solutionMoves[puzzleState.moveIndex]);
+if (!nextUci) return;
+attemptPuzzleUserMove(nextUci.from, nextUci.to, nextUci.promotion);
+};
+renderPuzzleBoard();})();
+      
