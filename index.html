@@ -33,6 +33,9 @@
     .badge.collab { background: #24486b; color: #cde6ff; }
     .badge.gold { background: #6b5316; color: #ffe79e; }
     .rating-tag { font-family: monospace; font-size: 0.82rem; color: #b6f279; background: #222b1a; border: 1px solid #3c5426; padding: 1px 6px; border-radius: 4px; margin-left: 5px; font-weight: 700; }
+    .presence-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; flex-shrink: 0; }
+    .presence-dot.online { background: #629924; box-shadow: 0 0 6px rgba(98, 153, 36, 0.85); }
+    .presence-dot.offline { border: 1.5px solid #6e6c68; background: transparent; }
     .unread-pill { background: #d94343; color: #fff; font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 10px; margin-left: 5px; }
     .hidden { display: none !important; }
     .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); display: flex; justify-content: center; align-items: center; z-index: 1000; padding: 16px; }
@@ -904,6 +907,65 @@
       };
     }
 
+    // ==========================================
+    // LICHESS-STYLE LIVE ONLINE PRESENCE SYSTEM
+    // ==========================================
+    let onlineUsersMap = {};
+    let activePresenceRef = null;
+
+    function getOnlineDotHtml(userIdOrName) {
+      if (!userIdOrName) return "";
+      const raw = String(userIdOrName).toLowerCase();
+      if (raw === "anonymous" || raw.startsWith("g_")) return "";
+      const key = raw.startsWith("u_") ? raw.slice(2) : raw;
+      const isOnline = Boolean(onlineUsersMap[key]?.online);
+      return '<span class="presence-dot ' + (isOnline ? "online" : "offline") + '" title="' + (isOnline ? "Online now" : "Offline") + '"></span>';
+    }
+
+    function syncMyOnlinePresence(isConnected) {
+      if (activePresenceRef) {
+        activePresenceRef.onDisconnect().cancel().catch(() => {});
+        activePresenceRef = null;
+      }
+      if (!isConnected || !loggedInUser) return;
+
+      const key = loggedInUser.toLowerCase();
+      const ref = db.ref("onlineUsers/" + key);
+      activePresenceRef = ref;
+
+      ref.onDisconnect().set({
+        online: false,
+        lastSeen: firebase.database.ServerValue.TIMESTAMP
+      });
+
+      ref.set({
+        online: true,
+        lastSeen: firebase.database.ServerValue.TIMESTAMP
+      });
+    }
+
+    async function markMyselfOfflineBeforeLogout() {
+      if (!loggedInUser) return;
+      const key = loggedInUser.toLowerCase();
+      try {
+        if (activePresenceRef) await activePresenceRef.onDisconnect().cancel();
+        await db.ref("onlineUsers/" + key).set({
+          online: false,
+          lastSeen: firebase.database.ServerValue.TIMESTAMP
+        });
+      } catch (_) {}
+      activePresenceRef = null;
+    }
+
+    db.ref("onlineUsers").on("value", (snap) => {
+      onlineUsersMap = snap.val() || {};
+      if (typeof renderLobbyTable === "function") renderLobbyTable(latestLobbySnapshot);
+      if (typeof renderInboxUI === "function" && isLoggedIn()) renderInboxUI();
+      if (activeTourneyId && currentTourneyData && typeof renderActiveTourneyRoom === "function") renderActiveTourneyRoom();
+      if (activeTeamId && currentTeamData && typeof renderActiveTeamRoom === "function") renderActiveTeamRoom();
+      if (currentMode === "play" && currentGameData && typeof updateGameUI === "function") updateGameUI(currentGameData);
+    });
+
     db.ref("users").on("value", (snap) => {
       usersCache = snap.val() || {};
       if (typeof renderLobbyTable === "function") renderLobbyTable(latestLobbySnapshot);
@@ -929,7 +991,7 @@
       const rapid = ratings.rapid || getDefaultGlicko();
 
       const w = u.wins || 0, d = u.draws || 0, l = u.losses || 0;
-      document.getElementById("profName").textContent = u.username || username;
+      document.getElementById("profName").innerHTML = getOnlineDotHtml(key) + escapeHtml(u.username || username);
       document.getElementById("profRecord").textContent = w + "W / " + d + "D / " + l + "L";
 
       document.getElementById("profBullet").textContent = formatLichessRating(bullet);
@@ -956,7 +1018,7 @@
         const pObj = u.ratings?.[pool] || getDefaultGlicko();
         const row = document.createElement("div");
         row.style.cssText = "display:flex; justify-content:space-between; padding:5px 8px; background:#262421; border-radius:4px; cursor:pointer;";
-        row.innerHTML = '<span><b>#' + (idx + 1) + '</b> ' + escapeHtml(u.username) + ' <span style="color:#8c8a86; font-size:0.78rem;">(' + (pObj.games || 0) + 'g)</span></span><b style="color:#b6f279; font-family:monospace;">' + formatLichessRating(pObj) + '</b>';
+        row.innerHTML = '<span><b>#' + (idx + 1) + '</b> ' + getOnlineDotHtml(u.username) + escapeHtml(u.username) + ' <span style="color:#8c8a86; font-size:0.78rem;">(' + (pObj.games || 0) + 'g)</span></span><b style="color:#b6f279; font-family:monospace;">' + formatLichessRating(pObj) + '</b>';
         row.onclick = () => loadUserProfileCard(u.username);
         box.appendChild(row);
       });
@@ -1319,6 +1381,7 @@
         inboxMainCard.classList.remove("hidden");
 
         attachInboxListener();
+        syncMyOnlinePresence(true);
       } else {
         guestUserBadge.classList.remove("hidden");
         loggedUserBadge.classList.add("hidden");
@@ -1345,6 +1408,7 @@
         latestInboxData = {};
         activePeerKey = null;
         activePeerName = "";
+        syncMyOnlinePresence(false);
       }
 
       refreshAllChatPermissionsUI();
@@ -1382,7 +1446,8 @@
     document.getElementById("closeAuthModalBtn").onclick = () => authModal.classList.add("hidden");
     document.getElementById("continueGuestBtn").onclick = () => authModal.classList.add("hidden");
 
-    logoutBtn.onclick = () => {
+    logoutBtn.onclick = async () => {
+      await markMyselfOfflineBeforeLogout();
       loggedInUser = null;
       storedPassHash = "";
       localStorage.removeItem("chess_logged_user");
@@ -1447,9 +1512,11 @@
     };
 
     db.ref(".info/connected").on("value", (snap) => {
+      const isConnected = Boolean(snap.val());
       const el = document.getElementById("connectionStatus");
-      el.textContent = snap.val() ? "Online" : "Offline";
-      el.style.background = snap.val() ? "#2d5a1e" : "#7a2323";
+      el.textContent = isConnected ? "Online" : "Offline";
+      el.style.background = isConnected ? "#2d5a1e" : "#7a2323";
+      syncMyOnlinePresence(isConnected);
     });
 
     const lobbyView = document.getElementById("lobbyView");
@@ -1731,7 +1798,7 @@
           const displayName = t.peerName || peerKey;
           const isBlocked = myBlockedUsers[peerKey] === true;
           div.innerHTML =
-            '<span style="color:var(--text-bright); font-weight:600; font-size:0.9rem;">' + escapeHtml(displayName) +
+            '<span style="color:var(--text-bright); font-weight:600; font-size:0.9rem;">' + getOnlineDotHtml(peerKey) + escapeHtml(displayName) +
             (isBlocked ? ' <span class="badge" style="background:#5a2424; font-size:0.68rem; padding:1px 5px;">Blocked</span>' : '') + '</span>' +
             (t.unread && !isBlocked ? '<span class="badge" style="background:#d94343; font-size:0.7rem; padding:2px 6px;">New</span>' : '');
           div.onclick = () => selectInboxThread(peerKey, displayName);
@@ -1749,7 +1816,7 @@
       }
 
       const iBlockedPeer = myBlockedUsers[activePeerKey] === true;
-      activeTitleEl.textContent = "Chat with " + (activePeerName || activePeerKey);
+      activeTitleEl.innerHTML = 'Chat with ' + getOnlineDotHtml(activePeerKey) + escapeHtml(activePeerName || activePeerKey);
       inviteControlsEl.classList.remove("hidden");
       toggleBlockBtn.textContent = iBlockedPeer ? "Unblock" : "Block";
       toggleBlockBtn.className = iBlockedPeer ? "secondary" : "danger";
@@ -1982,7 +2049,7 @@
         const rBadge = getPlayerRatingBadgeHtml(item.hostId, item.time, item.inc);
 
         tr.innerHTML =
-          '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(item.hostName) + rBadge + '</td>' +
+          '<td style="color:var(--text-bright); font-weight:600;">' + getOnlineDotHtml(item.hostId) + escapeHtml(item.hostName) + rBadge + '</td>' +
           '<td><span class="badge">' + sideLabel + '</span></td>' +
           '<td>' + timeStr + '</td>' +
           '<td>' + (isMine
@@ -2241,7 +2308,7 @@
           const tr = document.createElement("tr");
           const rBadge = getPlayerRatingBadgeHtml(reqUid, 180, 0);
           tr.innerHTML =
-            '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(reqObj.name || reqUid) + '</td>' +
+            '<td style="color:var(--text-bright); font-weight:600;">' + getOnlineDotHtml(reqUid) + escapeHtml(reqObj.name || reqUid) + '</td>' +
             '<td>' + (rBadge || "1500?") + '</td>' +
             '<td style="display:flex; gap:6px;">' +
               '<button class="approve-req-btn" data-uid="' + reqUid + '" style="padding:4px 10px; font-size:0.8rem;">Accept</button>' +
@@ -2263,7 +2330,7 @@
         const isLdr = mUid === t.leaderId;
         const rBadge = getPlayerRatingBadgeHtml(mUid, 180, 0);
         tr.innerHTML =
-          '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(mObj.name || mUid) + '</td>' +
+          '<td style="color:var(--text-bright); font-weight:600;">' + getOnlineDotHtml(mUid) + escapeHtml(mObj.name || mUid) + '</td>' +
           '<td>' + (isLdr ? '<span class="badge gold">Leader</span>' : '<span class="badge">Member</span>') + '</td>' +
           '<td>' + (rBadge || "1500?") + '</td>' +
           '<td>' + (leader && !isLdr
@@ -2712,7 +2779,7 @@
 
           tr.innerHTML =
             '<td><b>' + (idx + 1) + '</b></td>' +
-            '<td style="color:var(--text-bright); font-weight:600;">' + escapeHtml(p.name) + ratingBadge + teamTag + streakBadge + '</td>' +
+            '<td style="color:var(--text-bright); font-weight:600;">' + getOnlineDotHtml(pId) + escapeHtml(p.name) + ratingBadge + teamTag + streakBadge + '</td>' +
             '<td><b style="color:#b6f279;">' + (p.score || 0) + '</b></td>' +
             '<td>' + (p.wins || 0) + ' / ' + (p.draws || 0) + ' / ' + (p.losses || 0) + '</td>' +
             '<td>' + statusLabel + '</td>';
@@ -3411,8 +3478,8 @@
 
       const topObj = topColor === "w" ? g.white : g.black;
       const bottomObj = myColor === "w" ? g.white : g.black;
-      document.getElementById("topPlayerName").textContent = topObj?.name || "Waiting for opponent...";
-      document.getElementById("bottomPlayerName").textContent = bottomObj?.name || getNick();
+      document.getElementById("topPlayerName").innerHTML = getOnlineDotHtml(topObj?.id) + escapeHtml(topObj?.name || "Waiting for opponent...");
+      document.getElementById("bottomPlayerName").innerHTML = getOnlineDotHtml(bottomObj?.id || getMyId()) + escapeHtml(bottomObj?.name || getNick());
 
       const topRatingEl = document.getElementById("topPlayerRating");
       const topRatingTxt = getPlayerRatingText(topObj?.id, g.timeControl, g.inc);
