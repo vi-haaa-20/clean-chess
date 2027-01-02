@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Clean Chess — Live Lobby, Study, Tournaments, Teams & Inbox</title>
+  <title>Clean Chess — Live Lobby, Study, Tournaments, Teams, Inbox & Blogs</title>
   <style>
     :root { --bg: #161512; --panel: #262421; --panel-hover: #302e2a; --text: #bababa; --text-bright: #ffffff; --accent: #629924; --accent-hover: #73b32b; --light-sq: #f0d9b5; --dark-sq: #b58863; --highlight: rgba(155, 199, 0, 0.45); --border: #383531; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
@@ -216,7 +216,7 @@
     <div id="closeAccountSection" style="border-top:1px solid var(--border); padding-top:10px; margin-top:4px; display:flex; flex-direction:column; gap:8px;">
       <button id="toggleCloseAccountBtn" class="danger" style="padding:7px 12px; font-size:0.84rem;">Close Account Permanently</button>
       <div id="closeAccountConfirmWrap" class="hidden" style="background:#261a1a; border:1px solid #6b2020; border-radius:6px; padding:10px; display:flex; flex-direction:column; gap:8px;">
-        <p style="font-size:0.82rem; color:#ffb3b3;">This permanently deletes your profile, ratings, inbox, and team memberships (public studies &amp; tournament standings remain). Enter your password to confirm:</p>
+        <p style="font-size:0.82rem; color:#ffb3b3;">This permanently deletes your profile, ratings, inbox, and team memberships (public studies, blogs &amp; tournament standings remain). Enter your password to confirm:</p>
         <input type="password" id="closeAccountPassInput" placeholder="Confirm your password" maxlength="40" />
         <div id="closeAccountErr" class="auth-error hidden"></div>
         <div style="display:flex; gap:8px;">
@@ -239,6 +239,7 @@
       <button id="tabTourneyBtn" class="tab-btn">&#127942; Tournaments</button>
       <button id="tabTeamsBtn" class="tab-btn">&#128737; Teams</button>
       <button id="tabInboxBtn" class="tab-btn">&#9993; Inbox<span id="inboxUnreadBadge" class="unread-pill hidden">0</span></button>
+      <button id="tabBlogsBtn" class="tab-btn">&#128240; Blogs</button>
     </div>
 
     <div id="playTabSection">
@@ -591,6 +592,81 @@
         </div>
       </div>
     </div>
+
+    <div id="blogsTabSection" class="hidden">
+      <div id="blogsListSubView">
+        <div class="card">
+          <div id="blogCreateControls" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="controls-row">
+              <input type="text" id="blogTitleInput" placeholder="Blog Title (e.g., How to Crush the French Defense)" maxlength="80" style="flex:1; min-width:200px;" />
+              <select id="blogCategorySelect" title="Category">
+                <option value="Strategy & Tactics">Strategy &amp; Tactics</option>
+                <option value="Opening Guide">Opening Guide</option>
+                <option value="Tournament Recap">Tournament Recap</option>
+                <option value="Announcement">Announcement</option>
+                <option value="General" selected>General</option>
+              </select>
+              <button id="publishBlogBtn">+ Publish Blog</button>
+            </div>
+            <textarea id="blogBodyInput" placeholder="Write your chess article, analysis, or story here..." maxlength="4000" style="width:100%; height:110px; resize:vertical; font-size:0.9rem; line-height:1.45;"></textarea>
+          </div>
+          <div id="blogGuestLoginPrompt" class="controls-row hidden" style="justify-content:space-between;">
+            <span style="font-size:0.9rem; color:#d8d5d0;">Guests can read all community blogs. Log in or register a free account to write posts, like, and comment.</span>
+            <button id="blogPromptLoginBtn" style="padding:7px 14px;">Login to Write a Blog</button>
+          </div>
+          <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
+            <select id="blogFilterCategorySelect" style="padding:6px 10px; font-size:0.84rem;">
+              <option value="">All Categories</option>
+              <option value="Strategy & Tactics">Strategy &amp; Tactics</option>
+              <option value="Opening Guide">Opening Guide</option>
+              <option value="Tournament Recap">Tournament Recap</option>
+              <option value="Announcement">Announcement</option>
+              <option value="General">General</option>
+            </select>
+            <input type="text" id="blogSearchInput" placeholder="Search blogs by title or author..." maxlength="40" style="padding:6px 10px; font-size:0.84rem; width:240px;" />
+          </div>
+        </div>
+
+        <div id="blogsFeedList" style="display:flex; flex-direction:column; gap:12px;">
+          <div class="card" style="text-align:center; padding:24px;">Loading blogs...</div>
+        </div>
+      </div>
+
+      <div id="blogReaderSubView" class="hidden">
+        <div class="card">
+          <div class="tourney-header-bar">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span id="readerBlogCategory" class="badge collab">General</span>
+                <span id="readerBlogMeta" style="font-size:0.84rem; color:#9c9a96;">By Author</span>
+              </div>
+              <h2 id="readerBlogTitle" style="color:var(--text-bright); font-size:1.25rem; margin-top:6px;">Blog Title</h2>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <button id="readerLikeBtn" class="secondary">&#9825; Like (0)</button>
+              <button id="readerEditBtn" class="secondary hidden">Edit</button>
+              <button id="readerDeleteBtn" class="danger hidden">Delete</button>
+              <button id="backToBlogsBtn" class="secondary">All Blogs</button>
+            </div>
+          </div>
+
+          <div id="readerBlogBody" style="color:var(--text-bright); font-size:0.95rem; line-height:1.65; white-space:pre-wrap; padding:8px 0 16px 0; border-bottom:1px solid var(--border);"></div>
+
+          <div style="margin-top:16px;">
+            <h3 style="color:var(--text-bright); font-size:0.98rem; margin-bottom:10px;">Comments (<span id="readerCommentCount">0</span>)</h3>
+            <form id="blogCommentForm" style="display:flex; gap:8px; margin-bottom:12px;">
+              <input type="text" id="blogCommentInput" placeholder="Write a comment..." maxlength="300" autocomplete="off" style="flex:1;" />
+              <button type="submit">Post Comment</button>
+            </form>
+            <div id="blogCommentGuestLock" class="chat-guest-lock hidden" style="margin-bottom:12px; border:1px solid var(--border); border-radius:4px;">
+              <span>Log in to like or comment on blogs.</span>
+              <button type="button" class="secondary chat-login-trigger" style="padding:4px 9px; font-size:0.78rem;">Login</button>
+            </div>
+            <div id="blogCommentsList" style="display:flex; flex-direction:column; gap:8px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div id="gameView" class="hidden">
@@ -770,6 +846,17 @@
       appId: "1:746413341992:web:b146412c0d562b7add641d"
     };
 
+    const SUPABASE_BLOGS_URL = "https://" + ["qhqerpcmzyiqblojfjmu", "supabase", "co"].join(".") + "/rest/v1/blogs";
+    const SUPABASE_PUB_KEY = "sb_publishable_fIzQuezu9T0zs_LkvLxLhw_2rTA0qvE";
+
+    function sbHeaders(extra) {
+      return Object.assign({
+        "apikey": SUPABASE_PUB_KEY,
+        "Authorization": "Bearer " + SUPABASE_PUB_KEY,
+        "Content-Type": "application/json"
+      }, extra || {});
+    }
+
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
 
@@ -939,7 +1026,7 @@
     function getOnlineDotHtml(userIdOrName) {
       if (!userIdOrName) return "";
       const raw = String(userIdOrName).toLowerCase();
-      if (raw === "anonymous" || raw.startsWith("g_")) return "";
+      if (raw === "anonymous" || raw === "closed_account" || raw.startsWith("g_")) return "";
       const key = raw.startsWith("u_") ? raw.slice(2) : raw;
       const isOnline = Boolean(onlineUsersMap[key]?.online);
       return '<span class="presence-dot ' + (isOnline ? "online" : "offline") + '" title="' + (isOnline ? "Online now" : "Offline") + '"></span>';
@@ -987,6 +1074,8 @@
       if (activeTourneyId && currentTourneyData && typeof renderActiveTourneyRoom === "function") renderActiveTourneyRoom();
       if (activeTeamId && currentTeamData && typeof renderActiveTeamRoom === "function") renderActiveTeamRoom();
       if (currentMode === "play" && currentGameData && typeof updateGameUI === "function") updateGameUI(currentGameData);
+      if (typeof renderBlogsFeed === "function") renderBlogsFeed();
+      if (typeof activeBlogId !== "undefined" && activeBlogId && typeof renderActiveBlogReader === "function") renderActiveBlogReader();
     });
 
     db.ref("users").on("value", (snap) => {
@@ -1171,7 +1260,14 @@
           }
         }
 
-        // 4. Delete open Lobby challenges and Games belonging to user
+        // 4. Preserve Supabase Blogs under "Closed Account"
+        await fetch(SUPABASE_BLOGS_URL + "?author_id=eq." + encodeURIComponent(uid), {
+          method: "PATCH",
+          headers: sbHeaders(),
+          body: JSON.stringify({ author_id: "closed_account", author_name: "Closed Account" })
+        }).catch(() => {});
+
+        // 5. Delete open Lobby challenges and Games belonging to user
         const lobbySnap = await db.ref("lobby").once("value");
         for (const [gId, lObj] of Object.entries(lobbySnap.val() || {})) {
           if (lObj && lObj.hostId === uid) {
@@ -1188,7 +1284,7 @@
           }
         }
 
-        // 5. Delete Inbox, peer DM threads, Block Lists, Chat Bans & Online Presence
+        // 6. Delete Inbox, peer DM threads, Block Lists, Chat Bans & Online Presence
         const myInboxSnap = await db.ref("inbox/" + key).once("value");
         for (const peerKey of Object.keys(myInboxSnap.val() || {})) {
           await db.ref("inbox/" + peerKey + "/" + key).remove().catch(() => {});
@@ -1203,7 +1299,7 @@
         }
         await db.ref("onlineUsers/" + key).remove();
 
-        // 6. Retire username permanently with a tiny tombstone record & clear local session
+        // 7. Retire username permanently with a tiny tombstone record & clear local session
         await userRef.set({ closed: true });
         clearActiveGameSession();
 
@@ -1214,7 +1310,7 @@
         closeAccountConfirmWrap.classList.add("hidden");
         profileModal.classList.add("hidden");
         refreshAuthUI();
-        alert("Your account has been closed. Public studies and tournament standings remain preserved.");
+        alert("Your account has been closed. Public studies, blogs, and tournament standings remain preserved.");
       } catch (err) {
         closeAccountErr.textContent = "Could not close account: " + err.message;
         closeAccountErr.classList.remove("hidden");
@@ -1447,6 +1543,10 @@
         teamChatForm.classList.remove("hidden");
         teamChatLock.classList.add("hidden");
       }
+
+      if (typeof activeBlogId !== "undefined" && activeBlogId && typeof renderActiveBlogReader === "function") {
+        renderActiveBlogReader();
+      }
     }
 
     async function ensurePassHash() {
@@ -1545,6 +1645,8 @@
     const inboxGuestPrompt = document.getElementById("inboxGuestPrompt");
     const inboxMainCard = document.getElementById("inboxMainCard");
     const inboxUnreadBadge = document.getElementById("inboxUnreadBadge");
+    const blogCreateControls = document.getElementById("blogCreateControls");
+    const blogGuestLoginPrompt = document.getElementById("blogGuestLoginPrompt");
 
     let myInboxRef = null;
     let myBlocksRef = null;
@@ -1584,6 +1686,8 @@
         teamGuestLoginPrompt.classList.add("hidden");
         inboxGuestPrompt.classList.add("hidden");
         inboxMainCard.classList.remove("hidden");
+        blogCreateControls.classList.remove("hidden");
+        blogGuestLoginPrompt.classList.add("hidden");
 
         attachInboxListener();
         syncMyOnlinePresence(true);
@@ -1603,6 +1707,8 @@
         inboxGuestPrompt.classList.remove("hidden");
         inboxMainCard.classList.add("hidden");
         inboxUnreadBadge.classList.add("hidden");
+        blogCreateControls.classList.add("hidden");
+        blogGuestLoginPrompt.classList.remove("hidden");
 
         if (myInboxRef) { myInboxRef.off(); myInboxRef = null; }
         if (myBlocksRef) { myBlocksRef.off(); myBlocksRef = null; }
@@ -1619,6 +1725,7 @@
       renderStudiesTable(latestStudiesSnapshot);
       renderTourneysTable(latestTourneysSnapshot);
       if (typeof renderTeamsTable === "function") renderTeamsTable(latestTeamsSnapshot);
+      if (typeof renderBlogsFeed === "function") renderBlogsFeed();
       refreshDmStudyDropdown();
       if (activeTourneyId && currentTourneyData) renderActiveTourneyRoom();
       if (activeTeamId && currentTeamData && typeof renderActiveTeamRoom === "function") renderActiveTeamRoom();
@@ -1646,6 +1753,9 @@
     };
     document.getElementById("inboxPromptLoginBtn").onclick = () => {
       openAuthModal("Log in or register a free account to send and receive direct messages.");
+    };
+    document.getElementById("blogPromptLoginBtn").onclick = () => {
+      openAuthModal("Log in or register a free account to write and comment on blogs.");
     };
     document.getElementById("closeAuthModalBtn").onclick = () => authModal.classList.add("hidden");
     document.getElementById("continueGuestBtn").onclick = () => authModal.classList.add("hidden");
@@ -1737,12 +1847,14 @@
     const tourneyTabSection = document.getElementById("tourneyTabSection");
     const teamsTabSection = document.getElementById("teamsTabSection");
     const inboxTabSection = document.getElementById("inboxTabSection");
+    const blogsTabSection = document.getElementById("blogsTabSection");
     const tabPlayBtn = document.getElementById("tabPlayBtn");
     const tabPuzzlesBtn = document.getElementById("tabPuzzlesBtn");
     const tabStudyBtn = document.getElementById("tabStudyBtn");
     const tabTourneyBtn = document.getElementById("tabTourneyBtn");
     const tabTeamsBtn = document.getElementById("tabTeamsBtn");
     const tabInboxBtn = document.getElementById("tabInboxBtn");
+    const tabBlogsBtn = document.getElementById("tabBlogsBtn");
     const lobbyTableBody = document.getElementById("lobbyTableBody");
     const studyTableBody = document.getElementById("studyTableBody");
     const tourneyTableBody = document.getElementById("tourneyTableBody");
@@ -1913,14 +2025,17 @@
       tabTourneyBtn.classList.toggle("active", tabName === "tourney");
       tabTeamsBtn.classList.toggle("active", tabName === "teams");
       tabInboxBtn.classList.toggle("active", tabName === "inbox");
+      tabBlogsBtn.classList.toggle("active", tabName === "blogs");
       playTabSection.classList.toggle("hidden", tabName !== "play");
       puzzlesTabSection.classList.toggle("hidden", tabName !== "puzzles");
       studyTabSection.classList.toggle("hidden", tabName !== "study");
       tourneyTabSection.classList.toggle("hidden", tabName !== "tourney");
       teamsTabSection.classList.toggle("hidden", tabName !== "teams");
       inboxTabSection.classList.toggle("hidden", tabName !== "inbox");
+      blogsTabSection.classList.toggle("hidden", tabName !== "blogs");
       if (tabName === "puzzles" && !puzzleState.currentPuzzle) loadNextPuzzle();
       if (tabName === "inbox" && activePeerKey && isLoggedIn()) markThreadRead(activePeerKey);
+      if (tabName === "blogs" && typeof loadSupabaseBlogs === "function") loadSupabaseBlogs();
       updateReturnToGameBanner();
     }
 
@@ -1930,6 +2045,7 @@
     tabTourneyBtn.onclick = () => switchMainTab("tourney");
     tabTeamsBtn.onclick = () => switchMainTab("teams");
     tabInboxBtn.onclick = () => switchMainTab("inbox");
+    tabBlogsBtn.onclick = () => switchMainTab("blogs");
 
     function attachInboxListener() {
       if (!loggedInUser) return;
@@ -2403,7 +2519,7 @@
       const uid = getMyId();
       const leaderProof = await getUserProof();
 
-      await ref.set({
+           await ref.set({
         name,
         description: desc,
         joinPolicy,
@@ -2420,7 +2536,7 @@
       enterTeamRoom(teamId);
     };
 
-      function enterTeamRoom(teamId) {
+    function enterTeamRoom(teamId) {
       activeTeamId = teamId;
       document.getElementById("teamsListSubView").classList.add("hidden");
       document.getElementById("teamRoomSubView").classList.remove("hidden");
@@ -4655,6 +4771,300 @@
     function escapeHtml(str) {
       return str.replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     }
+
+    // ==========================================
+    // COMMUNITY BLOGS (SUPABASE REST API)
+    // ==========================================
+    let supabaseBlogsList = [];
+    let activeBlogId = null;
+
+    function formatBlogDate(isoStr) {
+      if (!isoStr) return "Just now";
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return "Just now";
+      return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    }
+
+    async function loadSupabaseBlogs() {
+      const feedEl = document.getElementById("blogsFeedList");
+      try {
+        const res = await fetch(SUPABASE_BLOGS_URL + "?select=*&order=created_at.desc", {
+          headers: sbHeaders()
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        supabaseBlogsList = await res.json();
+        renderBlogsFeed();
+        if (activeBlogId) {
+          const found = supabaseBlogsList.find(b => b.id === activeBlogId);
+          if (!found) closeBlogReader();
+          else renderActiveBlogReader();
+        }
+      } catch (err) {
+        if (feedEl) {
+          feedEl.innerHTML = '<div class="card" style="text-align:center; padding:24px; color:#ff8a8a;">Could not load blogs: ' + escapeHtml(err.message) + '</div>';
+        }
+      }
+    }
+
+    function renderBlogsFeed() {
+      const feedEl = document.getElementById("blogsFeedList");
+      if (!feedEl) return;
+      const catFilter = document.getElementById("blogFilterCategorySelect").value;
+      const q = (document.getElementById("blogSearchInput").value || "").trim().toLowerCase();
+
+      const filtered = (supabaseBlogsList || []).filter((b) => {
+        if (catFilter && (b.category || "General") !== catFilter) return false;
+        if (!q) return true;
+        return (b.title || "").toLowerCase().includes(q) || (b.author_name || "").toLowerCase().includes(q);
+      });
+
+      feedEl.innerHTML = "";
+      if (filtered.length === 0) {
+        feedEl.innerHTML = '<div class="card" style="text-align:center; padding:24px;">No blog posts yet. Be the first to publish an article above!</div>';
+        return;
+      }
+
+      filtered.forEach((b) => {
+        const card = document.createElement("div");
+        card.className = "card lobby-row";
+        card.style.cursor = "pointer";
+        const likesCount = Object.keys(b.likes || {}).length;
+        const commentsCount = Array.isArray(b.comments) ? b.comments.length : 0;
+        const preview = String(b.body || "").slice(0, 175) + (String(b.body || "").length > 175 ? "..." : "");
+
+        card.innerHTML =
+          '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">' +
+            '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
+              '<span class="badge collab">' + escapeHtml(b.category || "General") + '</span>' +
+              '<span style="font-size:0.82rem; color:#9c9a96;">By ' + getOnlineDotHtml(b.author_id) + '<b style="color:var(--text-bright);">' + escapeHtml(b.author_name || "User") + '</b> • ' + formatBlogDate(b.created_at) + '</span>' +
+            '</div>' +
+            '<div style="display:flex; gap:10px; font-size:0.82rem; color:#9c9a96;">' +
+              '<span>&#9829; ' + likesCount + '</span>' +
+              '<span>&#128172; ' + commentsCount + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<h3 style="color:var(--text-bright); font-size:1.08rem; margin-bottom:6px;">' + escapeHtml(b.title || "Untitled") + '</h3>' +
+          '<p style="font-size:0.88rem; color:var(--text); line-height:1.45;">' + escapeHtml(preview) + '</p>';
+
+        card.onclick = () => openBlogReader(b.id);
+        feedEl.appendChild(card);
+      });
+    }
+
+    document.getElementById("blogFilterCategorySelect").onchange = () => renderBlogsFeed();
+    document.getElementById("blogSearchInput").oninput = () => renderBlogsFeed();
+
+    document.getElementById("publishBlogBtn").onclick = async () => {
+      if (!isLoggedIn()) {
+        openAuthModal("Log in or register a free account to publish a blog.");
+        return;
+      }
+      if (getMyGlobalBanUntil() > 0) {
+        alert("You are currently chat-banned and cannot publish posts.");
+        return;
+      }
+      const titleEl = document.getElementById("blogTitleInput");
+      const bodyEl = document.getElementById("blogBodyInput");
+      const catEl = document.getElementById("blogCategorySelect");
+
+      const title = titleEl.value.trim().substring(0, 80);
+      const body = bodyEl.value.trim().substring(0, 4000);
+      if (title.length < 3) { alert("Blog title must be at least 3 characters."); return; }
+      if (body.length < 10) { alert("Blog content must be at least 10 characters."); return; }
+
+      const pubBtn = document.getElementById("publishBlogBtn");
+      pubBtn.disabled = true;
+      pubBtn.textContent = "Publishing...";
+
+      try {
+        const res = await fetch(SUPABASE_BLOGS_URL, {
+          method: "POST",
+          headers: sbHeaders({ "Prefer": "return=representation" }),
+          body: JSON.stringify({
+            title,
+            category: catEl.value || "General",
+            body,
+            author_id: getMyId(),
+            author_name: getNick(),
+            likes: {},
+            comments: []
+          })
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const created = await res.json();
+        titleEl.value = "";
+        bodyEl.value = "";
+        await loadSupabaseBlogs();
+        if (created && created[0]?.id) openBlogReader(created[0].id);
+      } catch (err) {
+        alert("Could not publish blog: " + err.message);
+      } finally {
+        pubBtn.disabled = false;
+        pubBtn.textContent = "+ Publish Blog";
+      }
+    };
+
+    function openBlogReader(blogId) {
+      activeBlogId = blogId;
+      document.getElementById("blogsListSubView").classList.add("hidden");
+      document.getElementById("blogReaderSubView").classList.remove("hidden");
+      renderActiveBlogReader();
+    }
+
+    function closeBlogReader() {
+      activeBlogId = null;
+      document.getElementById("blogReaderSubView").classList.add("hidden");
+      document.getElementById("blogsListSubView").classList.remove("hidden");
+    }
+
+    document.getElementById("backToBlogsBtn").onclick = () => closeBlogReader();
+
+    function renderActiveBlogReader() {
+      const b = supabaseBlogsList.find(item => item.id === activeBlogId);
+      if (!b) return;
+      const uid = getMyId();
+      const isAuthor = isLoggedIn() && b.author_id === uid;
+      const canDelete = isAuthor || isAppCreator();
+      const likesMap = b.likes || {};
+      const likedByMe = isLoggedIn() && likesMap[uid] === true;
+
+      document.getElementById("readerBlogCategory").textContent = b.category || "General";
+      document.getElementById("readerBlogMeta").innerHTML = "By " + getOnlineDotHtml(b.author_id) + "<b>" + escapeHtml(b.author_name || "User") + "</b> • " + formatBlogDate(b.created_at);
+      document.getElementById("readerBlogTitle").textContent = b.title || "Untitled";
+      document.getElementById("readerBlogBody").textContent = b.body || "";
+
+      const likeBtn = document.getElementById("readerLikeBtn");
+      likeBtn.innerHTML = (likedByMe ? "&#9829; Liked (" : "&#9825; Like (") + Object.keys(likesMap).length + ")";
+      likeBtn.style.background = likedByMe ? "#2d5a1e" : "#3c3934";
+
+      document.getElementById("readerEditBtn").classList.toggle("hidden", !isAuthor);
+      document.getElementById("readerDeleteBtn").classList.toggle("hidden", !canDelete);
+
+      const commentForm = document.getElementById("blogCommentForm");
+      const commentLock = document.getElementById("blogCommentGuestLock");
+      const globalBan = getMyGlobalBanUntil();
+      if (!isLoggedIn()) {
+        commentForm.classList.add("hidden");
+        commentLock.querySelector("span").textContent = "Log in to like or comment on blogs.";
+        commentLock.querySelector("button").classList.remove("hidden");
+        commentLock.classList.remove("hidden");
+      } else if (globalBan > 0) {
+        commentForm.classList.add("hidden");
+        commentLock.querySelector("span").textContent = "You are chat-banned for " + formatRemainingBan(globalBan) + ".";
+        commentLock.querySelector("button").classList.add("hidden");
+        commentLock.classList.remove("hidden");
+      } else {
+        commentForm.classList.remove("hidden");
+        commentLock.classList.add("hidden");
+      }
+
+      const commentsListEl = document.getElementById("blogCommentsList");
+      const commentsArr = Array.isArray(b.comments) ? b.comments : [];
+      document.getElementById("readerCommentCount").textContent = String(commentsArr.length);
+      commentsListEl.innerHTML = "";
+
+      if (commentsArr.length === 0) {
+        commentsListEl.innerHTML = '<div style="font-size:0.85rem; color:#8c8a86;">No comments yet. Start the discussion!</div>';
+        return;
+      }
+
+      commentsArr.forEach((c, idx) => {
+        const item = document.createElement("div");
+        item.style.cssText = "background:#1e1c19; border:1px solid var(--border); border-radius:5px; padding:9px 11px; display:flex; justify-content:space-between; align-items:flex-start; gap:8px;";
+        const left = document.createElement("div");
+        left.innerHTML =
+          '<div style="font-size:0.78rem; color:#9c9a96; margin-bottom:3px;">' + getOnlineDotHtml(c.senderId) + '<b style="color:var(--text-bright);">' + escapeHtml(c.senderName || "User") + '</b> • ' + formatBlogDate(c.ts) + '</div>' +
+          '<div style="font-size:0.88rem; color:var(--text-bright); line-height:1.4;">' + escapeHtml(c.text || "") + '</div>';
+        item.appendChild(left);
+
+        if (isLoggedIn() && (c.senderId === uid || isAuthor || isAppCreator())) {
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "danger";
+          delBtn.style.cssText = "padding:2px 7px; font-size:0.74rem;";
+          delBtn.textContent = "Delete";
+          delBtn.onclick = async () => {
+            const updated = commentsArr.filter((_, i) => i !== idx);
+            await patchSupabaseBlog(activeBlogId, { comments: updated });
+          };
+          item.appendChild(delBtn);
+        }
+        commentsListEl.appendChild(item);
+      });
+    }
+
+    async function patchSupabaseBlog(blogId, patchObj) {
+      const res = await fetch(SUPABASE_BLOGS_URL + "?id=eq." + encodeURIComponent(blogId), {
+        method: "PATCH",
+        headers: sbHeaders({ "Prefer": "return=representation" }),
+        body: JSON.stringify(patchObj)
+      });
+      if (res.ok) {
+        const rows = await res.json();
+        if (rows && rows[0]) {
+          const idx = supabaseBlogsList.findIndex(item => item.id === blogId);
+          if (idx !== -1) supabaseBlogsList[idx] = rows[0];
+          renderBlogsFeed();
+          if (activeBlogId === blogId) renderActiveBlogReader();
+        }
+      }
+    }
+
+    document.getElementById("readerLikeBtn").onclick = async () => {
+      const b = supabaseBlogsList.find(item => item.id === activeBlogId);
+      if (!b) return;
+      if (!isLoggedIn()) { openAuthModal("Log in to like blog posts."); return; }
+      const uid = getMyId();
+      const nextLikes = Object.assign({}, b.likes || {});
+      if (nextLikes[uid] === true) delete nextLikes[uid];
+      else nextLikes[uid] = true;
+      await patchSupabaseBlog(activeBlogId, { likes: nextLikes });
+    };
+
+    document.getElementById("readerEditBtn").onclick = async () => {
+      const b = supabaseBlogsList.find(item => item.id === activeBlogId);
+      if (!b || !isLoggedIn() || b.author_id !== getMyId()) return;
+      const nextTitle = prompt("Edit Blog Title:", b.title || "");
+      if (nextTitle === null || nextTitle.trim().length < 3) return;
+      const nextBody = prompt("Edit Blog Content:", b.body || "");
+      if (nextBody === null || nextBody.trim().length < 10) return;
+      await patchSupabaseBlog(activeBlogId, {
+        title: nextTitle.trim().substring(0, 80),
+        body: nextBody.trim().substring(0, 4000)
+      });
+    };
+
+    document.getElementById("readerDeleteBtn").onclick = async () => {
+      const b = supabaseBlogsList.find(item => item.id === activeBlogId);
+      if (!b || !isLoggedIn() || (b.author_id !== getMyId() && !isAppCreator())) return;
+      if (!confirm("Delete this blog post permanently?")) return;
+      const idToDel = activeBlogId;
+      closeBlogReader();
+      await fetch(SUPABASE_BLOGS_URL + "?id=eq." + encodeURIComponent(idToDel), {
+        method: "DELETE",
+        headers: sbHeaders()
+      });
+      await loadSupabaseBlogs();
+    };
+
+    document.getElementById("blogCommentForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const b = supabaseBlogsList.find(item => item.id === activeBlogId);
+      if (!b || !isLoggedIn() || getMyGlobalBanUntil() > 0) return;
+      const input = document.getElementById("blogCommentInput");
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      const nextComments = (Array.isArray(b.comments) ? b.comments : []).concat([{
+        senderId: getMyId(),
+        senderName: getNick(),
+        text: text.substring(0, 300),
+        ts: new Date().toISOString()
+      }]);
+      await patchSupabaseBlog(activeBlogId, { comments: nextComments });
+    };
+
+    loadSupabaseBlogs();
 
     // ==========================================
     // TACTICAL PUZZLES (LIVE STREAM + BUILT-IN BACKUP + TAP & DRAG)
