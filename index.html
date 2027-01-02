@@ -168,6 +168,7 @@
     </div>
   </div>
 </div>
+
 <div id="profileModal" class="modal-backdrop hidden">
   <div class="modal-card" style="max-width:490px;">
     <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -214,6 +215,7 @@
     </div>
   </div>
 </div>
+
 <div class="container">
   <div id="errorBanner" class="hidden"></div>
 
@@ -226,6 +228,7 @@
       <button id="tabTeamsBtn" class="tab-btn">&#128737; Teams</button>
       <button id="tabInboxBtn" class="tab-btn">&#9993; Inbox<span id="inboxUnreadBadge" class="unread-pill hidden">0</span></button>
     </div>
+
     <div id="playTabSection">
       <div class="card">
         <div class="controls-row">
@@ -298,7 +301,7 @@
               <span id="puzzleRatingBadge" class="rating-tag hidden">1500</span>
             </div>
           </div>
-          <div id="puzzleStatusBox" class="status-box">Click <b>Load Puzzle</b> to fetch a tactic from Cloudflare D1 (with automatic local fallback)!</div>
+          <div id="puzzleStatusBox" class="status-box">Click <b>Load Puzzle</b> to fetch a tactic!</div>
           <div id="puzzleThemesWrap" style="display:flex; flex-wrap:wrap; gap:5px;"></div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button id="puzzleHintBtn" class="secondary" style="flex:1;" disabled>Hint</button>
@@ -432,6 +435,7 @@
         </div>
       </div>
     </div>
+
     <div id="teamsTabSection" class="hidden">
       <div id="teamsListSubView">
         <div class="card">
@@ -462,6 +466,7 @@
           </table>
         </div>
       </div>
+
       <div id="teamRoomSubView" class="hidden">
         <div class="card">
           <div class="tourney-header-bar">
@@ -575,6 +580,7 @@
       </div>
     </div>
   </div>
+
   <div id="gameView" class="hidden">
     <div class="game-layout">
       <div class="board-wrap">
@@ -615,6 +621,7 @@
           <button id="backToLobbyBtn" class="secondary" style="flex:1;">Lobby</button>
         </div>
       </div>
+
       <div id="studySidePanel" class="side-panel hidden">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
           <strong id="studyHeaderTitle" style="color:var(--text-bright); font-size:1rem;">Study</strong>
@@ -798,6 +805,7 @@
       const uid = getMyId();
       return Object.values(latestTeamsSnapshot || {}).filter(t => t && t.members && t.members[uid]).length;
     }
+
     // ==========================================
     // LICHESS GLICKO-2 RATING ENGINE (REGISTERED ONLY)
     // ==========================================
@@ -1073,6 +1081,7 @@
       const days = Math.floor(hrs / 24);
       return days + "d " + (hrs % 24) + "h";
     }
+
     async function promptGlobalChatBan(targetUsername) {
       if (!isAppCreator() || !targetUsername) return;
       const targetKey = targetUsername.toLowerCase();
@@ -1323,6 +1332,7 @@
         currentStep: typeof studyObj?.currentStep === "number" ? studyObj.currentStep : (legacyMoves.length - 1)
       }];
     }
+
     const guestUserBadge = document.getElementById("guestUserBadge");
     const loggedUserBadge = document.getElementById("loggedUserBadge");
     const openProfileModalBtn = document.getElementById("openProfileModalBtn");
@@ -1421,7 +1431,7 @@
       refreshDmStudyDropdown();
       if (activeTourneyId && currentTourneyData) renderActiveTourneyRoom();
       if (activeTeamId && currentTeamData && typeof renderActiveTeamRoom === "function") renderActiveTeamRoom();
-      if (currentMode === "play" && currentGameData) {
+      if (currentMode === "study" && currentStudyData) {
         if (!canAccessPrivateStudy(currentStudyData)) {
           leaveBoardToLobby();
           return;
@@ -1628,6 +1638,7 @@
         e.returnValue = "";
       }
     });
+
     const playSidePanel = document.getElementById("playSidePanel");
     const gameTourneyBadge = document.getElementById("gameTourneyBadge");
     const gameStatusEl = document.getElementById("gameStatus");
@@ -2018,6 +2029,7 @@
 
     refreshAuthUI();
     timeControlSelect.onchange = () => { customTimeWrap.classList.toggle("hidden", timeControlSelect.value !== "custom"); };
+
     const PIECE_SVGS = {
       wp: '<svg class="piece-svg" viewBox="0 0 45 45"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linecap="round"/></svg>',
       wn: '<svg class="piece-svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 22,10 C 32.5,11 38.5,18 38,39 L 15,39 C 15,30 25,32.5 23,18" fill="#ffffff"/><path d="M 24,18 C 24.38,20.91 18.45,25.37 16,27 C 13,29 13.18,31.34 11,31 C 9.958,30.06 12.41,27.96 11,28 C 10,28 11.19,29.23 10,30 C 9,30 5.997,31 6,26 C 6,24 12,14 12,14 C 12,14 13.89,12.1 14,10.5 C 13.27,9.506 13.5,8.5 13.5,7.5 C 14.5,6.5 16.5,10 16.5,10 L 18.5,10 C 18.5,10 19.28,8.008 21,7 C 22,7 22,10 22,10" fill="#ffffff"/><path d="M 9.5 25.5 A 0.5 0.5 0 1 1 8.5,25.5 A 0.5 0.5 0 1 1 9.5 25.5 z" fill="#000000"/><path d="M 15 15.5 A 0.5 1.5 0 1 1 14,15.5 A 0.5 1.5 0 1 1 15 15.5 z" transform="matrix(0.866,0.5,-0.5,0.866,9.693,-5.173)" fill="#000000"/></g></svg>',
@@ -2646,7 +2658,6 @@
       clockEl.textContent = formatTime(remSec);
       clockEl.classList.toggle("live", remSec > 0);
     }
-
     function renderActiveTourneyRoom() {
       if (!currentTourneyData) return;
       const t = currentTourneyData;
@@ -3876,7 +3887,6 @@
         leaveBoardToLobby();
       }
     };
-
     function syncStudyBoardToStep() {
       if (!currentStudyData) return;
       const { chapters, chapter, safeIdx } = getActiveChapter();
@@ -4451,7 +4461,7 @@
     }
 
     // ==========================================
-    // TACTICAL PUZZLES (CLOUDFLARE D1 WORKER API + LOCAL JSON FALLBACK)
+    // TACTICAL PUZZLES (CLOUDFLARE D1 + LOCAL JSON + TAP & DRAG)
     // ==========================================
     const PUZZLE_API_BASE = "https://" + ["cleanchess-puzzles-api", "vihaanpai", "workers", "dev"].join(".");
     const PUZZLE_FALLBACK_URL = "./puzzles-fallback.json";
@@ -4518,6 +4528,9 @@
           const sqDiv = document.createElement("div");
           sqDiv.className = "sq " + (isLight ? "light" : "dark");
           sqDiv.dataset.sq = sqName;
+          if (piece && piece.color === puzzleState.playerColor && !puzzleState.solved) {
+            sqDiv.classList.add("draggable");
+          }
 
           if (puzzleState.selectedSq === sqName) sqDiv.classList.add("selected");
           if (puzzleState.legalTargets.includes(sqName)) sqDiv.classList.add(piece ? "hint-capture" : "hint");
@@ -4568,8 +4581,15 @@
     };
 
     function setupLoadedPuzzle(p, sourceLabel = "D1 Cloud") {
+      const loadedChess = new Chess();
+      if (!loadedChess.load(p.fen)) {
+        puzzleStatusBox.style.borderLeftColor = "#d94343";
+        puzzleStatusBox.textContent = "Invalid puzzle FEN received — click Next Puzzle.";
+        return;
+      }
+
       puzzleState.currentPuzzle = p;
-      puzzleState.chess = new Chess(p.fen);
+      puzzleState.chess = loadedChess;
       puzzleState.solutionMoves = String(p.moves || "").trim().split(/\s+/).filter(Boolean);
       puzzleState.moveIndex = 0;
       puzzleState.selectedSq = null;
@@ -4622,7 +4642,7 @@
       renderPuzzleBoard();
     }
 
-        function attemptPuzzleUserMove(fromSq, toSq, promoCode) {
+    function attemptPuzzleUserMove(fromSq, toSq, promoCode) {
       if (!puzzleState.currentPuzzle || puzzleState.solved) return;
       const expectedUci = puzzleState.solutionMoves[puzzleState.moveIndex];
       if (!expectedUci) return;
@@ -4632,8 +4652,9 @@
 
       const playedUci = candidateMove.from + candidateMove.to + (candidateMove.promotion || "");
       const isMate = puzzleState.chess.in_checkmate();
+      const isExact = playedUci.toLowerCase() === expectedUci.toLowerCase();
 
-      if (playedUci.toLowerCase() === expectedUci.toLowerCase() || isMate) {
+      if (isExact || isMate) {
         puzzleState.lastMove = { from: candidateMove.from, to: candidateMove.to };
         puzzleState.selectedSq = null;
         puzzleState.legalTargets = [];
@@ -4708,6 +4729,71 @@
       }
       renderPuzzleBoard();
     }
+
+    let puzzleDragState = null;
+
+    puzzleBoardEl.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      if (!puzzleState.currentPuzzle || puzzleState.solved) return;
+      if (puzzleState.chess.turn() !== puzzleState.playerColor) return;
+
+      const sqDiv = e.target.closest(".sq");
+      if (!sqDiv || !sqDiv.dataset.sq) return;
+      const sqName = sqDiv.dataset.sq;
+      const piece = puzzleState.chess.get(sqName);
+      if (!piece || piece.color !== puzzleState.playerColor) return;
+
+      puzzleState.selectedSq = sqName;
+      puzzleState.legalTargets = puzzleState.chess.moves({ square: sqName, verbose: true }).map(m => m.to);
+      renderPuzzleBoard();
+
+      const originEl = puzzleBoardEl.querySelector('.sq[data-sq="' + sqName + '"]');
+      if (originEl) originEl.classList.add("dragging-origin");
+
+      const ghost = document.createElement("div");
+      ghost.className = "drag-ghost";
+      const sqSize = puzzleBoardEl.getBoundingClientRect().width / 8;
+      ghost.style.width = sqSize + "px";
+      ghost.style.height = sqSize + "px";
+      ghost.style.left = e.clientX + "px";
+      ghost.style.top = e.clientY + "px";
+      ghost.innerHTML = PIECE_SVGS[piece.color + piece.type];
+      document.body.appendChild(ghost);
+
+      puzzleDragState = { fromSq: sqName, ghost, startX: e.clientX, startY: e.clientY, moved: false };
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!puzzleDragState) return;
+      if (Math.hypot(e.clientX - puzzleDragState.startX, e.clientY - puzzleDragState.startY) > 4) {
+        puzzleDragState.moved = true;
+      }
+      puzzleDragState.ghost.style.left = e.clientX + "px";
+      puzzleDragState.ghost.style.top = e.clientY + "px";
+    });
+
+    window.addEventListener("pointerup", (e) => {
+      if (!puzzleDragState) return;
+      const { fromSq, ghost, moved } = puzzleDragState;
+      puzzleDragState = null;
+      ghost.remove();
+
+      puzzleBoardEl.querySelectorAll(".dragging-origin").forEach(el => el.classList.remove("dragging-origin"));
+      if (!moved) return;
+
+      const targetEl = document.elementFromPoint(e.clientX, e.clientY)?.closest(".sq");
+      const toSq = targetEl?.dataset?.sq;
+
+      if (toSq && toSq !== fromSq && puzzleState.legalTargets.includes(toSq)) {
+        const piece = puzzleState.chess.get(fromSq);
+        const isPromo = piece && piece.type === "p" && ((puzzleState.playerColor === "w" && toSq[1] === "8") || (puzzleState.playerColor === "b" && toSq[1] === "1"));
+        if (isPromo) {
+          openPuzzlePromoModal(fromSq, toSq, puzzleState.playerColor);
+          return;
+        }
+        attemptPuzzleUserMove(fromSq, toSq, undefined);
+      }
+    });
 
     async function loadNextPuzzle() {
       const theme = document.getElementById("puzzleThemeSelect").value;
