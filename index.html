@@ -293,9 +293,12 @@
         <div class="side-panel">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
             <strong id="puzzleIdTitle" style="color:var(--text-bright); font-size:1rem;">Tactical Puzzle</strong>
-            <span id="puzzleRatingBadge" class="rating-tag hidden">1500</span>
+            <div style="display:flex; gap:5px; align-items:center;">
+              <span id="puzzleSourceBadge" class="badge hidden">D1 Cloud</span>
+              <span id="puzzleRatingBadge" class="rating-tag hidden">1500</span>
+            </div>
           </div>
-          <div id="puzzleStatusBox" class="status-box">Click <b>Load Puzzle</b> to fetch a tactic from Cloudflare D1!</div>
+          <div id="puzzleStatusBox" class="status-box">Click <b>Load Puzzle</b> to fetch a tactic from Cloudflare D1 (with automatic local fallback)!</div>
           <div id="puzzleThemesWrap" style="display:flex; flex-wrap:wrap; gap:5px;"></div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button id="puzzleHintBtn" class="secondary" style="flex:1;" disabled>Hint</button>
@@ -1418,7 +1421,7 @@
       refreshDmStudyDropdown();
       if (activeTourneyId && currentTourneyData) renderActiveTourneyRoom();
       if (activeTeamId && currentTeamData && typeof renderActiveTeamRoom === "function") renderActiveTeamRoom();
-      if (currentMode === "study" && currentStudyData) {
+      if (currentMode === "play" && currentGameData) {
         if (!canAccessPrivateStudy(currentStudyData)) {
           leaveBoardToLobby();
           return;
@@ -1510,7 +1513,6 @@
         authErrorMsg.classList.remove("hidden");
       }
     };
-
     db.ref(".info/connected").on("value", (snap) => {
       const isConnected = Boolean(snap.val());
       const el = document.getElementById("connectionStatus");
@@ -2210,7 +2212,7 @@
       enterTeamRoom(teamId);
     };
 
-    function enterTeamRoom(teamId) {
+        function enterTeamRoom(teamId) {
       activeTeamId = teamId;
       document.getElementById("teamsListSubView").classList.add("hidden");
       document.getElementById("teamRoomSubView").classList.remove("hidden");
@@ -2539,6 +2541,7 @@
       await db.ref("tournaments/" + tId).remove();
       if (activeTourneyId === tId) leaveTournamentRoom();
     }
+
     document.getElementById("createTourneyBtn").onclick = async () => {
       if (!isLoggedIn()) { openAuthModal("Log in or register a free account to create an arena tournament."); return; }
       const mode = tourneyModeSelect.value === "team" ? "team" : "individual";
@@ -3027,6 +3030,7 @@
       if (!g) return true;
       return (g.wTime || 0) < 30 || (g.bTime || 0) < 30;
     }
+
     function setupP2PConnection(conn) {
       peerConn = conn;
       conn.on("open", () => {
@@ -3158,7 +3162,6 @@
         setupP2PConnection(outConn);
       }
     }
-
     document.getElementById("createGameBtn").onclick = async () => {
       try {
         let time = 300;
@@ -3439,7 +3442,6 @@
     };
 
     document.getElementById("backToLobbyBtn").onclick = () => {
-      // Non-destructive: keeps your active/waiting game alive in the background so you can browse tabs and return anytime
       leaveBoardToLobby(true);
     };
 
@@ -3506,6 +3508,7 @@
       tickClocks();
       updateReturnToGameBanner();
     }
+
     function getActiveChapter() {
       const chapters = getNormalizedChapters(currentStudyData);
       const safeIdx = Math.max(0, Math.min(studyChapterIndex, chapters.length - 1));
@@ -4448,14 +4451,22 @@
     }
 
     // ==========================================
-    // TACTICAL PUZZLES (CLOUDFLARE D1 WORKER API)
+    // TACTICAL PUZZLES (CLOUDFLARE D1 WORKER API + LOCAL JSON FALLBACK)
     // ==========================================
     const PUZZLE_API_BASE = "https://" + ["cleanchess-puzzles-api", "vihaanpai", "workers", "dev"].join(".");
+    const PUZZLE_FALLBACK_URL = "./puzzles-fallback.json";
+    const BUILTIN_BACKUP_PUZZLES = [
+      { id: "fb-001", fen: "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4", moves: "h5f7", rating: 800, themes: ["mateIn1", "opening"] },
+      { id: "fb-002", fen: "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1", moves: "d1d8", rating: 900, themes: ["backRankMate", "mateIn1"] },
+      { id: "fb-003", fen: "r2q1rk1/ppp2ppp/2n1bn2/3p4/3P4/2NBPN2/PP3PPP/R2Q1RK1 w - - 0 10", moves: "d3h7 g8h7 f3g5", rating: 1350, themes: ["sacrifice", "fork"] }
+    ];
+
     const puzzleBoardEl = document.getElementById("puzzleBoard");
     const puzzlePromoOverlay = document.getElementById("puzzlePromoOverlay");
     const puzzlePromoBox = document.getElementById("puzzlePromoBox");
     const puzzleStatusBox = document.getElementById("puzzleStatusBox");
     const puzzleIdTitle = document.getElementById("puzzleIdTitle");
+    const puzzleSourceBadge = document.getElementById("puzzleSourceBadge");
     const puzzleRatingBadge = document.getElementById("puzzleRatingBadge");
     const puzzleThemesWrap = document.getElementById("puzzleThemesWrap");
     const puzzleHintBtn = document.getElementById("puzzleHintBtn");
@@ -4556,7 +4567,7 @@
       renderPuzzleBoard();
     };
 
-    function setupLoadedPuzzle(p) {
+    function setupLoadedPuzzle(p, sourceLabel = "D1 Cloud") {
       puzzleState.currentPuzzle = p;
       puzzleState.chess = new Chess(p.fen);
       puzzleState.solutionMoves = String(p.moves || "").trim().split(/\s+/).filter(Boolean);
@@ -4582,6 +4593,11 @@
       puzzleState.orientation = puzzleState.playerColor;
 
       puzzleIdTitle.textContent = "Puzzle #" + (p.id || "");
+      if (puzzleSourceBadge) {
+        puzzleSourceBadge.textContent = sourceLabel;
+        puzzleSourceBadge.className = "badge " + (sourceLabel === "D1 Cloud" ? "public" : "collab");
+        puzzleSourceBadge.classList.remove("hidden");
+      }
       if (p.rating) {
         puzzleRatingBadge.textContent = String(p.rating);
         puzzleRatingBadge.classList.remove("hidden");
@@ -4606,7 +4622,7 @@
       renderPuzzleBoard();
     }
 
-    function attemptPuzzleUserMove(fromSq, toSq, promoCode) {
+        function attemptPuzzleUserMove(fromSq, toSq, promoCode) {
       if (!puzzleState.currentPuzzle || puzzleState.solved) return;
       const expectedUci = puzzleState.solutionMoves[puzzleState.moveIndex];
       if (!expectedUci) return;
@@ -4695,37 +4711,67 @@
 
     async function loadNextPuzzle() {
       const theme = document.getElementById("puzzleThemeSelect").value;
-      const minRating = document.getElementById("puzzleMinRating").value.trim();
-      const maxRating = document.getElementById("puzzleMaxRating").value.trim();
+      const minRatingStr = document.getElementById("puzzleMinRating").value.trim();
+      const maxRatingStr = document.getElementById("puzzleMaxRating").value.trim();
+      const minRating = minRatingStr ? parseInt(minRatingStr, 10) : 400;
+      const maxRating = maxRatingStr ? parseInt(maxRatingStr, 10) : 3000;
 
       const params = new URLSearchParams();
       if (theme) params.set("theme", theme);
-      if (minRating) params.set("minRating", minRating);
-      if (maxRating) params.set("maxRating", maxRating);
+      if (minRatingStr) params.set("minRating", minRatingStr);
+      if (maxRatingStr) params.set("maxRating", maxRatingStr);
       if (puzzleState.seenIds.length > 0) params.set("exclude", puzzleState.seenIds.slice(-20).join(","));
 
       puzzleStatusBox.style.borderLeftColor = "var(--accent)";
       puzzleStatusBox.textContent = "Fetching puzzle from Cloudflare D1...";
 
       try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3000);
         const qs = params.toString();
-        const res = await fetch(PUZZLE_API_BASE + "/puzzles/random" + (qs ? "?" + qs : ""));
+        const res = await fetch(PUZZLE_API_BASE + "/puzzles/random" + (qs ? "?" + qs : ""), {
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+
         if (!res.ok) {
-          const errText = await res.text();
-          throw new Error("API " + res.status + ": " + errText);
+          throw new Error("Worker HTTP " + res.status);
         }
         const data = await res.json();
         const puzzleObj = data.puzzle || data;
         if (!puzzleObj || !puzzleObj.fen || !puzzleObj.moves) {
-          throw new Error("No matching puzzle found for those filters.");
+          throw new Error("No matching puzzle found in D1.");
         }
         if (puzzleObj.id && !puzzleState.seenIds.includes(puzzleObj.id)) {
           puzzleState.seenIds.push(puzzleObj.id);
         }
-        setupLoadedPuzzle(puzzleObj);
+        setupLoadedPuzzle(puzzleObj, "D1 Cloud");
       } catch (err) {
-        puzzleStatusBox.style.borderLeftColor = "#d94343";
-        puzzleStatusBox.textContent = "Could not load puzzle: " + err.message;
+        let list = BUILTIN_BACKUP_PUZZLES;
+        let sourceTag = "Built-in Fallback";
+        try {
+          const fbRes = await fetch(PUZZLE_FALLBACK_URL);
+          if (fbRes.ok) {
+            const parsed = await fbRes.json();
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              list = parsed;
+              sourceTag = "Local Fallback";
+            }
+          }
+        } catch (_) {}
+
+        const filtered = list.filter(p =>
+          (p.rating || 1200) >= minRating &&
+          (p.rating || 1200) <= maxRating &&
+          (!theme || (Array.isArray(p.themes) ? p.themes.includes(theme) : String(p.themes || "").includes(theme))) &&
+          !puzzleState.seenIds.includes(p.id)
+        );
+        const pool = filtered.length > 0 ? filtered : list;
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        if (picked.id && !puzzleState.seenIds.includes(picked.id)) {
+          puzzleState.seenIds.push(picked.id);
+        }
+        setupLoadedPuzzle(picked, sourceTag);
       }
     }
 
@@ -4736,7 +4782,9 @@
       renderPuzzleBoard();
     };
     document.getElementById("puzzleRetryBtn").onclick = () => {
-      if (puzzleState.currentPuzzle) setupLoadedPuzzle(puzzleState.currentPuzzle);
+      if (puzzleState.currentPuzzle) {
+        setupLoadedPuzzle(puzzleState.currentPuzzle, puzzleSourceBadge?.textContent || "D1 Cloud");
+      }
     };
     puzzleHintBtn.onclick = () => {
       if (!puzzleState.currentPuzzle || puzzleState.solved) return;
@@ -4756,7 +4804,6 @@
 
     renderPuzzleBoard();
 
-    // Auto-resume any active or waiting match after page refresh or Back navigation
     const pendingSavedSession = loadActiveGameSession();
     if (pendingSavedSession) {
       resumeSavedGameSession(pendingSavedSession);
