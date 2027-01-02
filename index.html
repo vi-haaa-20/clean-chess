@@ -39,7 +39,7 @@
     .unread-pill { background: #d94343; color: #fff; font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 10px; margin-left: 5px; }
     .hidden { display: none !important; }
     .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); display: flex; justify-content: center; align-items: center; z-index: 1000; padding: 16px; }
-    .modal-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 22px; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65); }
+    .modal-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 22px; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65); max-height: 92vh; overflow-y: auto; }
     .modal-card h3 { color: var(--text-bright); font-size: 1.1rem; }
     .auth-error { color: #ff8a8a; font-size: 0.85rem; }
     .mode-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
@@ -212,6 +212,18 @@
         </select>
       </div>
       <div id="leaderboardList" style="max-height:155px; overflow-y:auto; background:#1e1c19; border:1px solid var(--border); border-radius:4px; padding:6px; display:flex; flex-direction:column; gap:4px; font-size:0.86rem;"></div>
+    </div>
+    <div id="closeAccountSection" style="border-top:1px solid var(--border); padding-top:10px; margin-top:4px; display:flex; flex-direction:column; gap:8px;">
+      <button id="toggleCloseAccountBtn" class="danger" style="padding:7px 12px; font-size:0.84rem;">Close Account Permanently</button>
+      <div id="closeAccountConfirmWrap" class="hidden" style="background:#261a1a; border:1px solid #6b2020; border-radius:6px; padding:10px; display:flex; flex-direction:column; gap:8px;">
+        <p style="font-size:0.82rem; color:#ffb3b3;">This permanently deletes your profile, ratings, inbox, and team memberships (public studies &amp; tournament standings remain). Enter your password to confirm:</p>
+        <input type="password" id="closeAccountPassInput" placeholder="Confirm your password" maxlength="40" />
+        <div id="closeAccountErr" class="auth-error hidden"></div>
+        <div style="display:flex; gap:8px;">
+          <button id="confirmCloseAccountBtn" class="danger" style="flex:1; padding:7px;">Yes, Delete My Account</button>
+          <button id="cancelCloseAccountBtn" class="secondary" style="padding:7px;">Cancel</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -991,8 +1003,8 @@
       const key = (username || "").trim().toLowerCase();
       if (!key || key === "anonymous") return;
       const snap = await db.ref("users/" + key).once("value");
-      if (!snap.exists()) {
-        alert('Registered player "' + username + '" not found.');
+      if (!snap.exists() || snap.val().closed === true) {
+        alert('Player "' + username + '" not found or account is closed.');
         return;
       }
       const u = snap.val();
@@ -1017,7 +1029,7 @@
 
     async function loadTopLeaderboard() {
       const pool = document.getElementById("leaderboardPoolSelect").value || "blitz";
-      const all = Object.values(usersCache || {});
+      const all = Object.values(usersCache || {}).filter(u => u && u.closed !== true && u.username);
       all.sort((a, b) => {
         const rA = a.ratings?.[pool]?.r ?? 1500;
         const rB = b.ratings?.[pool]?.r ?? 1500;
@@ -1035,9 +1047,16 @@
       });
     }
 
+    const closeAccountConfirmWrap = document.getElementById("closeAccountConfirmWrap");
+    const closeAccountPassInput = document.getElementById("closeAccountPassInput");
+    const closeAccountErr = document.getElementById("closeAccountErr");
+
     document.getElementById("leaderboardPoolSelect").onchange = () => loadTopLeaderboard();
     document.getElementById("openProfileModalBtn").onclick = async () => {
       if (!isLoggedIn()) return;
+      closeAccountConfirmWrap.classList.add("hidden");
+      closeAccountErr.classList.add("hidden");
+      closeAccountPassInput.value = "";
       profileModal.classList.remove("hidden");
       await loadUserProfileCard(loggedInUser);
       await loadTopLeaderboard();
@@ -1047,6 +1066,179 @@
       const q = document.getElementById("profileSearchInput").value.trim();
       if (q) loadUserProfileCard(q);
     };
+
+    document.getElementById("toggleCloseAccountBtn").onclick = () => {
+      if (!isLoggedIn()) return;
+      closeAccountErr.classList.add("hidden");
+      closeAccountPassInput.value = "";
+      closeAccountConfirmWrap.classList.toggle("hidden");
+    };
+
+    document.getElementById("cancelCloseAccountBtn").onclick = () => {
+      closeAccountConfirmWrap.classList.add("hidden");
+      closeAccountErr.classList.add("hidden");
+      closeAccountPassInput.value = "";
+    };
+
+    document.getElementById("confirmCloseAccountBtn").onclick = async () => {
+      if (!isLoggedIn() || !loggedInUser) return;
+      closeAccountErr.classList.add("hidden");
+
+      const pass = closeAccountPassInput.value;
+      if (!pass) {
+        closeAccountErr.textContent = "Please enter your password.";
+        closeAccountErr.classList.remove("hidden");
+        return;
+      }
+
+      const confirmBtn = document.getElementById("confirmCloseAccountBtn");
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = "Closing account...";
+
+      try {
+        const key = loggedInUser.toLowerCase();
+        const uid = getMyId();
+        const enteredHash = await hashSha1(pass);
+        const userRef = db.ref("users/" + key);
+        const snap = await userRef.once("value");
+
+        if (!snap.exists() || snap.val().hash !== enteredHash) {
+          closeAccountErr.textContent = "Incorrect password.";
+          closeAccountErr.classList.remove("hidden");
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = "Yes, Delete My Account";
+          return;
+        }
+
+        // 1. Delete teams led by user, or remove user from joined teams & join requests
+        for (const [teamId, teamObj] of Object.entries(latestTeamsSnapshot || {})) {
+          if (!teamObj) continue;
+          if (teamObj.leaderId === uid) {
+            await db.ref("teamChats/" + teamId).remove();
+            await db.ref("teams/" + teamId).remove();
+          } else {
+            if (teamObj.members && teamObj.members[uid]) {
+              await db.ref("teams/" + teamId + "/members/" + uid).remove();
+            }
+            if (teamObj.joinRequests && teamObj.joinRequests[uid]) {
+              await db.ref("teams/" + teamId + "/joinRequests/" + uid).remove();
+            }
+          }
+        }
+
+        // 2. Keep Public Studies available; delete Private Studies & remove from collaborator lists
+        const studiesSnap = await db.ref("studies").once("value");
+        const allStudies = studiesSnap.val() || {};
+        for (const [studyId, studyObj] of Object.entries(allStudies)) {
+          if (!studyObj) continue;
+          if (studyObj.hostId === uid) {
+            if ((studyObj.visibility || "public") === "private") {
+              await db.ref("studyChats/" + studyId).remove();
+              await db.ref("studies/" + studyId).remove();
+            } else {
+              await db.ref("studies/" + studyId).update({
+                hostId: "closed_account",
+                hostName: "Closed Account",
+                ownerProof: ""
+              });
+            }
+          } else if (studyObj.collaborators && studyObj.collaborators[key]) {
+            await db.ref("studies/" + studyId + "/collaborators/" + key).remove();
+          }
+        }
+
+        // 3. Keep Tournaments & Standings intact (anonymize host/player name, clear active pairing queue)
+        const tourneysSnap = await db.ref("tournaments").once("value");
+        const allTourneys = tourneysSnap.val() || {};
+        for (const [tId, tObj] of Object.entries(allTourneys)) {
+          if (!tObj) continue;
+          if (tObj.hostId === uid) {
+            await db.ref("tournaments/" + tId).update({
+              hostId: "closed_account",
+              hostName: "Closed Account",
+              hostProof: ""
+            });
+          }
+          if (tObj.waitingPlayer && tObj.waitingPlayer.id === uid) {
+            await db.ref("tournaments/" + tId + "/waitingPlayer").remove();
+          }
+          if (tObj.players && tObj.players[uid]) {
+            await db.ref("tournaments/" + tId + "/players/" + uid).update({
+              name: "Closed Account",
+              status: "done",
+              activeGameId: null
+            });
+          }
+        }
+
+        // 4. Delete open Lobby challenges and Games belonging to user
+        const lobbySnap = await db.ref("lobby").once("value");
+        for (const [gId, lObj] of Object.entries(lobbySnap.val() || {})) {
+          if (lObj && lObj.hostId === uid) {
+            await db.ref("lobby/" + gId).remove();
+          }
+        }
+
+        const gamesSnap = await db.ref("games").once("value");
+        for (const [gId, gObj] of Object.entries(gamesSnap.val() || {})) {
+          if (!gObj) continue;
+          const isPlayer = gObj.white?.id === uid || gObj.black?.id === uid;
+          if (isPlayer) {
+            await db.ref("games/" + gId).remove();
+          }
+        }
+
+        // 5. Delete Inbox, peer DM threads, Block Lists, Chat Bans & Online Presence
+        const myInboxSnap = await db.ref("inbox/" + key).once("value");
+        for (const peerKey of Object.keys(myInboxSnap.val() || {})) {
+          await db.ref("inbox/" + peerKey + "/" + key).remove().catch(() => {});
+        }
+        await db.ref("inbox/" + key).remove();
+        await db.ref("inboxBlocks/" + key).remove();
+        await db.ref("globalChatBans/" + key).remove().catch(() => {});
+
+        if (activePresenceRef) {
+          await activePresenceRef.onDisconnect().cancel().catch(() => {});
+          activePresenceRef = null;
+        }
+        await db.ref("onlineUsers/" + key).remove();
+
+        // 6. Retire username permanently with a tiny tombstone record & clear local session
+        await userRef.set({ closed: true });
+        clearActiveGameSession();
+
+        loggedInUser = null;
+        storedPassHash = "";
+        localStorage.removeItem("chess_logged_user");
+        localStorage.removeItem("chess_pass_hash");
+        closeAccountConfirmWrap.classList.add("hidden");
+        profileModal.classList.add("hidden");
+        refreshAuthUI();
+        alert("Your account has been closed. Public studies and tournament standings remain preserved.");
+      } catch (err) {
+        closeAccountErr.textContent = "Could not close account: " + err.message;
+        closeAccountErr.classList.remove("hidden");
+      } finally {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = "Yes, Delete My Account";
+      }
+    };
+
+    function handleForcedAccountClose(snap) {
+      if (!loggedInUser || snap.key !== loggedInUser.toLowerCase()) return;
+      const val = snap.val();
+      if (!val || val.closed === true) {
+        loggedInUser = null;
+        storedPassHash = "";
+        localStorage.removeItem("chess_logged_user");
+        localStorage.removeItem("chess_pass_hash");
+        profileModal.classList.add("hidden");
+        refreshAuthUI();
+        alert("This account has been closed.");
+      }
+    }
+    db.ref("users").on("child_removed", handleForcedAccountClose);
+    db.ref("users").on("child_changed", handleForcedAccountClose);
     // ==========================================
     // MODERATION & CHAT PERMISSIONS
     // ==========================================
@@ -1400,7 +1592,6 @@
         loggedUserBadge.classList.add("hidden");
         openProfileModalBtn.classList.add("hidden");
         openAuthModalBtn.classList.remove("hidden");
-        logoutBtn.classList.remove("hidden");
         logoutBtn.classList.add("hidden");
 
         studyCreateControls.classList.add("hidden");
@@ -1480,7 +1671,7 @@
         return;
       }
       if (rawUser.toLowerCase() === "anonymous") {
-        authErrorMsg.textContent = '"Anonymous" is reserved for guests. Please choose another username.';
+        authErrorMsg.textContent = "This username is not available.";
         authErrorMsg.classList.remove("hidden");
         return;
       }
@@ -1498,6 +1689,11 @@
 
         if (snap.exists()) {
           const record = snap.val();
+          if (record.closed === true) {
+            authErrorMsg.textContent = "This username is not available.";
+            authErrorMsg.classList.remove("hidden");
+            return;
+          }
           if (record.hash !== passHash) {
             authErrorMsg.textContent = "Incorrect password for that username.";
             authErrorMsg.classList.remove("hidden");
@@ -1940,8 +2136,8 @@
         return;
       }
       const snap = await db.ref("users/" + targetKey).once("value");
-      if (!snap.exists()) {
-        statusEl.textContent = 'User "' + rawTarget + '" does not exist.';
+      if (!snap.exists() || snap.val().closed === true) {
+        statusEl.textContent = "This username is not available.";
         statusEl.classList.remove("hidden");
         return;
       }
@@ -2998,7 +3194,7 @@
       const nowTs = serverNow();
 
       await db.ref("users/" + myKey).transaction((u) => {
-        if (!u) return u;
+        if (!u || u.closed === true) return u;
         if (u.lastRatedGameId === activeGameId) return u;
         u.lastRatedGameId = activeGameId;
         if (!u.ratings) u.ratings = {};
@@ -3624,7 +3820,7 @@
 
       const targetKey = rawName.toLowerCase();
       if (targetKey === "anonymous") {
-        collabStatusMsg.textContent = "Guests (Anonymous) cannot be collaborators.";
+        collabStatusMsg.textContent = "This username is not available.";
         collabStatusMsg.classList.remove("hidden");
         return;
       }
@@ -3635,8 +3831,8 @@
       }
 
       const userSnap = await db.ref("users/" + targetKey).once("value");
-      if (!userSnap.exists()) {
-        collabStatusMsg.textContent = 'Registered user "' + rawName + '" not found.';
+      if (!userSnap.exists() || userSnap.val().closed === true) {
+        collabStatusMsg.textContent = "This username is not available.";
         collabStatusMsg.classList.remove("hidden");
         return;
       }
