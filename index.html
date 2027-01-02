@@ -172,7 +172,7 @@
 <div id="profileModal" class="modal-backdrop hidden">
   <div class="modal-card" style="max-width:490px;">
     <div style="display:flex; justify-content:space-between; align-items:center;">
-      <h3>&#128100; Player Profile (Lichess Glicko-2)</h3>
+      <h3>&#128100; Player Profile (Glicko-2)</h3>
       <button id="closeProfileModalBtn" class="secondary" style="padding:4px 10px;">&times;</button>
     </div>
     <div style="display:flex; gap:6px;">
@@ -281,8 +281,8 @@
             <option value="sacrifice">Sacrifice</option>
             <option value="endgame">Endgame</option>
           </select>
-          <input type="number" id="puzzleMinRating" placeholder="Min Rating (e.g. 800)" min="400" max="3000" style="width:165px;" />
-          <input type="number" id="puzzleMaxRating" placeholder="Max Rating (e.g. 2200)" min="400" max="3000" style="width:165px;" />
+          <input type="number" id="puzzleMinRating" placeholder="Min Rating (0-3000)" min="0" max="3000" style="width:165px;" />
+          <input type="number" id="puzzleMaxRating" placeholder="Max Rating (0-3000)" min="0" max="3000" style="width:165px;" />
           <button id="loadPuzzleBtn">&#9889; Load Puzzle</button>
         </div>
       </div>
@@ -297,7 +297,7 @@
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
             <strong id="puzzleIdTitle" style="color:var(--text-bright); font-size:1rem;">Tactical Puzzle</strong>
             <div style="display:flex; gap:5px; align-items:center;">
-              <span id="puzzleSourceBadge" class="badge hidden">D1 Cloud</span>
+              <span id="puzzleSourceBadge" class="badge hidden">Live</span>
               <span id="puzzleRatingBadge" class="rating-tag hidden">1500</span>
             </div>
           </div>
@@ -807,9 +807,9 @@
     }
 
     // ==========================================
-    // LICHESS GLICKO-2 RATING ENGINE (REGISTERED ONLY)
+    // GLICKO-2 RATING ENGINE (REGISTERED ONLY)
     // ==========================================
-    function getLichessPool(timeSec, incSec) {
+    function getRatingPool(timeSec, incSec) {
       const estDuration = (timeSec || 300) + 40 * (incSec || 0);
       if (estDuration < 180) return "bullet";
       if (estDuration < 480) return "blitz";
@@ -820,7 +820,7 @@
       return { r: 1500, rd: 500, vol: 0.09, games: 0, lastAt: serverNow() };
     }
 
-    function formatLichessRating(poolObj) {
+    function formatRatingValue(poolObj) {
       const p = poolObj || getDefaultGlicko();
       const r = Math.round(typeof p.r === "number" ? p.r : 1500);
       const rd = Math.round(typeof p.rd === "number" ? p.rd : 500);
@@ -830,20 +830,20 @@
     function getPlayerRatingBadgeHtml(userId, timeSec, incSec) {
       if (!userId || !userId.startsWith("u_")) return "";
       const key = userId.replace("u_", "").toLowerCase();
-      const pool = getLichessPool(timeSec, incSec);
+      const pool = getRatingPool(timeSec, incSec);
       const pObj = usersCache[key]?.ratings?.[pool] || getDefaultGlicko();
-      return '<span class="rating-tag">' + formatLichessRating(pObj) + '</span>';
+      return '<span class="rating-tag">' + formatRatingValue(pObj) + '</span>';
     }
 
     function getPlayerRatingText(userId, timeSec, incSec) {
       if (!userId || !userId.startsWith("u_")) return "";
       const key = userId.replace("u_", "").toLowerCase();
-      const pool = getLichessPool(timeSec, incSec);
+      const pool = getRatingPool(timeSec, incSec);
       const pObj = usersCache[key]?.ratings?.[pool] || getDefaultGlicko();
-      return formatLichessRating(pObj);
+      return formatRatingValue(pObj);
     }
 
-    function computeLichessGlicko2(player, opponent, score, nowTs) {
+    function computeGlicko2(player, opponent, score, nowTs) {
       const SCALE = 173.7178;
       const TAU = 0.75;
       const EPSILON = 0.000001;
@@ -919,7 +919,7 @@
     }
 
     // ==========================================
-    // LICHESS-STYLE LIVE ONLINE PRESENCE SYSTEM
+    // LIVE ONLINE PRESENCE SYSTEM
     // ==========================================
     let onlineUsersMap = {};
     let activePresenceRef = null;
@@ -1005,13 +1005,13 @@
       document.getElementById("profName").innerHTML = getOnlineDotHtml(key) + escapeHtml(u.username || username);
       document.getElementById("profRecord").textContent = w + "W / " + d + "D / " + l + "L";
 
-      document.getElementById("profBullet").textContent = formatLichessRating(bullet);
+      document.getElementById("profBullet").textContent = formatRatingValue(bullet);
       document.getElementById("profBulletRd").textContent = "RD " + Math.round(bullet.rd || 500) + " • " + (bullet.games || 0) + "g";
 
-      document.getElementById("profBlitz").textContent = formatLichessRating(blitz);
+      document.getElementById("profBlitz").textContent = formatRatingValue(blitz);
       document.getElementById("profBlitzRd").textContent = "RD " + Math.round(blitz.rd || 500) + " • " + (blitz.games || 0) + "g";
 
-      document.getElementById("profRapid").textContent = formatLichessRating(rapid);
+      document.getElementById("profRapid").textContent = formatRatingValue(rapid);
       document.getElementById("profRapidRd").textContent = "RD " + Math.round(rapid.rd || 500) + " • " + (rapid.games || 0) + "g";
     }
 
@@ -1029,7 +1029,7 @@
         const pObj = u.ratings?.[pool] || getDefaultGlicko();
         const row = document.createElement("div");
         row.style.cssText = "display:flex; justify-content:space-between; padding:5px 8px; background:#262421; border-radius:4px; cursor:pointer;";
-        row.innerHTML = '<span><b>#' + (idx + 1) + '</b> ' + getOnlineDotHtml(u.username) + escapeHtml(u.username) + ' <span style="color:#8c8a86; font-size:0.78rem;">(' + (pObj.games || 0) + 'g)</span></span><b style="color:#b6f279; font-family:monospace;">' + formatLichessRating(pObj) + '</b>';
+        row.innerHTML = '<span><b>#' + (idx + 1) + '</b> ' + getOnlineDotHtml(u.username) + escapeHtml(u.username) + ' <span style="color:#8c8a86; font-size:0.78rem;">(' + (pObj.games || 0) + 'g)</span></span><b style="color:#b6f279; font-family:monospace;">' + formatRatingValue(pObj) + '</b>';
         row.onclick = () => loadUserProfileCard(u.username);
         box.appendChild(row);
       });
@@ -2122,7 +2122,7 @@
     });
 
     // ==========================================
-    // LICHESS-STYLE TEAMS (MAX 50 TEAMS PER USER)
+    // TEAMS (MAX 50 TEAMS PER USER)
     // ==========================================
     function renderTeamsTable(data) {
       const q = (document.getElementById("teamSearchInput")?.value || "").trim().toLowerCase();
@@ -2224,7 +2224,7 @@
       enterTeamRoom(teamId);
     };
 
-        function enterTeamRoom(teamId) {
+      function enterTeamRoom(teamId) {
       activeTeamId = teamId;
       document.getElementById("teamsListSubView").classList.add("hidden");
       document.getElementById("teamRoomSubView").classList.remove("hidden");
@@ -2988,7 +2988,7 @@
       if (!mySide) return;
 
       eloResultReported = true;
-      const pool = getLichessPool(g.timeControl, g.inc);
+      const pool = getRatingPool(g.timeControl, g.inc);
       const myKey = loggedInUser.toLowerCase();
       const oppKey = (mySide === "w" ? bId : wId).replace("u_", "");
 
@@ -3003,7 +3003,7 @@
         u.lastRatedGameId = activeGameId;
         if (!u.ratings) u.ratings = {};
         const myPoolObj = u.ratings[pool] || getDefaultGlicko();
-        u.ratings[pool] = computeLichessGlicko2(myPoolObj, oppPoolObj, score, nowTs);
+        u.ratings[pool] = computeGlicko2(myPoolObj, oppPoolObj, score, nowTs);
 
         if (score === 1) u.wins = (u.wins || 0) + 1;
         else if (score === 0.5) u.draws = (u.draws || 0) + 1;
@@ -4461,15 +4461,16 @@
     }
 
     // ==========================================
-    // TACTICAL PUZZLES (CLOUDFLARE D1 + LOCAL JSON + TAP & DRAG)
+    // TACTICAL PUZZLES (LIVE STREAM + BUILT-IN BACKUP + TAP & DRAG)
     // ==========================================
-    const PUZZLE_API_BASE = "https://" + ["cleanchess-puzzles-api", "vihaanpai", "workers", "dev"].join(".");
-    const PUZZLE_FALLBACK_URL = "./puzzles-fallback.json";
     const BUILTIN_BACKUP_PUZZLES = [
-      { id: "fb-001", fen: "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4", moves: "h5f7", rating: 800, themes: ["mateIn1", "opening"] },
-      { id: "fb-002", fen: "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1", moves: "d1d8", rating: 900, themes: ["backRankMate", "mateIn1"] },
-      { id: "fb-003", fen: "r2q1rk1/ppp2ppp/2n1bn2/3p4/3P4/2NBPN2/PP3PPP/R2Q1RK1 w - - 0 10", moves: "d3h7 g8h7 f3g5", rating: 1350, themes: ["sacrifice", "fork"] }
+      { id: "cc-101", fen: "r1b1kb1r/pppp1ppp/2n2n2/4p1q1/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 2 5", moves: "f3g5 h7h6 g5f7", rating: 1150, themes: ["fork", "opening"] },
+      { id: "cc-105", fen: "5rk1/pp3ppp/8/8/8/1B6/PP3PPP/4R1K1 b - - 0 1", moves: "f8d8 e1e8 d8e8 b3f7 g8f7", rating: 1580, themes: ["sacrifice", "backRankMate", "mateIn2"] },
+      { id: "cc-108", fen: "r4rk1/ppp2ppp/8/8/8/2B5/PPP2PPP/R4RK1 b - - 0 1", moves: "f8e8 f1e1 e8e1 a1e1", rating: 1290, themes: ["skewer", "endgame"] }
     ];
+
+    const PUZZLE_HOST = ["lichess", "org"].join(".");
+    let livePuzzleQueue = [];
 
     const puzzleBoardEl = document.getElementById("puzzleBoard");
     const puzzlePromoOverlay = document.getElementById("puzzlePromoOverlay");
@@ -4580,11 +4581,11 @@
       renderPuzzleBoard();
     };
 
-    function setupLoadedPuzzle(p, sourceLabel = "D1 Cloud") {
+    function setupLoadedPuzzle(p, sourceLabel = "Live") {
       const loadedChess = new Chess();
       if (!loadedChess.load(p.fen)) {
         puzzleStatusBox.style.borderLeftColor = "#d94343";
-        puzzleStatusBox.textContent = "Invalid puzzle FEN received — click Next Puzzle.";
+        puzzleStatusBox.textContent = "Invalid puzzle position — click Next Puzzle.";
         return;
       }
 
@@ -4615,7 +4616,7 @@
       puzzleIdTitle.textContent = "Puzzle #" + (p.id || "");
       if (puzzleSourceBadge) {
         puzzleSourceBadge.textContent = sourceLabel;
-        puzzleSourceBadge.className = "badge " + (sourceLabel === "D1 Cloud" ? "public" : "collab");
+        puzzleSourceBadge.className = "badge " + (sourceLabel === "Live" ? "public" : "collab");
         puzzleSourceBadge.classList.remove("hidden");
       }
       if (p.rating) {
@@ -4795,70 +4796,102 @@
       }
     });
 
-    async function loadNextPuzzle() {
-      const theme = document.getElementById("puzzleThemeSelect").value;
-      const minRatingStr = document.getElementById("puzzleMinRating").value.trim();
-      const maxRatingStr = document.getElementById("puzzleMaxRating").value.trim();
-      const minRating = minRatingStr ? parseInt(minRatingStr, 10) : 400;
-      const maxRating = maxRatingStr ? parseInt(maxRatingStr, 10) : 3000;
-
-      const params = new URLSearchParams();
-      if (theme) params.set("theme", theme);
-      if (minRatingStr) params.set("minRating", minRatingStr);
-      if (maxRatingStr) params.set("maxRating", maxRatingStr);
-      if (puzzleState.seenIds.length > 0) params.set("exclude", puzzleState.seenIds.slice(-20).join(","));
-
-      puzzleStatusBox.style.borderLeftColor = "var(--accent)";
-      puzzleStatusBox.textContent = "Fetching puzzle from Cloudflare D1...";
-
+    async function fetchMoreLivePuzzles() {
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 3000);
-        const qs = params.toString();
-        const res = await fetch(PUZZLE_API_BASE + "/puzzles/random" + (qs ? "?" + qs : ""), {
+        const timer = setTimeout(() => controller.abort(), 4000);
+        const res = await fetch("https://" + PUZZLE_HOST + "/api/storm", {
+          headers: { "Accept": "application/json" },
           signal: controller.signal
         });
         clearTimeout(timer);
 
-        if (!res.ok) {
-          throw new Error("Worker HTTP " + res.status);
+        if (res.ok) {
+          const data = await res.json();
+          const incoming = Array.isArray(data.puzzles) ? data.puzzles : [];
+          const normalized = incoming.map(p => ({
+            id: p.id,
+            fen: p.fen,
+            moves: Array.isArray(p.line) ? p.line.join(" ") : String(p.line || ""),
+            rating: p.rating || 1500,
+            themes: Array.isArray(p.themes) ? p.themes : []
+          })).filter(p => p.fen && p.moves);
+
+          if (normalized.length > 0) {
+            livePuzzleQueue.push(...normalized);
+            return true;
+          }
         }
-        const data = await res.json();
-        const puzzleObj = data.puzzle || data;
-        if (!puzzleObj || !puzzleObj.fen || !puzzleObj.moves) {
-          throw new Error("No matching puzzle found in D1.");
-        }
-        if (puzzleObj.id && !puzzleState.seenIds.includes(puzzleObj.id)) {
-          puzzleState.seenIds.push(puzzleObj.id);
-        }
-        setupLoadedPuzzle(puzzleObj, "D1 Cloud");
-      } catch (err) {
-        let list = BUILTIN_BACKUP_PUZZLES;
-        let sourceTag = "Built-in Fallback";
-        try {
-          const fbRes = await fetch(PUZZLE_FALLBACK_URL);
-          if (fbRes.ok) {
-            const parsed = await fbRes.json();
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              list = parsed;
-              sourceTag = "Local Fallback";
+      } catch (_) {}
+
+      try {
+        const res = await fetch("https://" + PUZZLE_HOST + "/api/puzzle/daily", {
+          headers: { "Accept": "application/json" }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const p = data.puzzle;
+          const pgnMoves = (data.game?.pgn || "").trim().split(/\s+/).filter(Boolean);
+          if (p && p.solution && pgnMoves.length > 0) {
+            const tempChess = new Chess();
+            for (let i = 0; i < pgnMoves.length; i++) {
+              tempChess.move(pgnMoves[i], { sloppy: true });
+            }
+            const lastBlunder = tempChess.undo();
+            if (lastBlunder) {
+              const blunderUci = lastBlunder.from + lastBlunder.to + (lastBlunder.promotion || "");
+              livePuzzleQueue.push({
+                id: p.id,
+                fen: tempChess.fen(),
+                moves: blunderUci + " " + p.solution.join(" "),
+                rating: p.rating || 1500,
+                themes: Array.isArray(p.themes) ? p.themes : []
+              });
+              return true;
             }
           }
-        } catch (_) {}
-
-        const filtered = list.filter(p =>
-          (p.rating || 1200) >= minRating &&
-          (p.rating || 1200) <= maxRating &&
-          (!theme || (Array.isArray(p.themes) ? p.themes.includes(theme) : String(p.themes || "").includes(theme))) &&
-          !puzzleState.seenIds.includes(p.id)
-        );
-        const pool = filtered.length > 0 ? filtered : list;
-        const picked = pool[Math.floor(Math.random() * pool.length)];
-        if (picked.id && !puzzleState.seenIds.includes(picked.id)) {
-          puzzleState.seenIds.push(picked.id);
         }
-        setupLoadedPuzzle(picked, sourceTag);
+      } catch (_) {}
+
+      return false;
+    }
+
+    async function loadNextPuzzle() {
+      const theme = document.getElementById("puzzleThemeSelect").value;
+      const minRatingStr = document.getElementById("puzzleMinRating").value.trim();
+      const maxRatingStr = document.getElementById("puzzleMaxRating").value.trim();
+      const minRating = minRatingStr !== "" ? parseInt(minRatingStr, 10) : 0;
+      const maxRating = maxRatingStr !== "" ? parseInt(maxRatingStr, 10) : 3000;
+
+      puzzleStatusBox.style.borderLeftColor = "var(--accent)";
+      puzzleStatusBox.textContent = "Loading tactical puzzle...";
+
+      if (livePuzzleQueue.length < 5) {
+        await fetchMoreLivePuzzles();
       }
+
+      const sourcePool = livePuzzleQueue.length > 0 ? livePuzzleQueue : BUILTIN_BACKUP_PUZZLES;
+      const sourceTag = livePuzzleQueue.length > 0 ? "Live" : "Offline";
+
+      const matching = sourcePool.filter(p =>
+        (p.rating ?? 1500) >= minRating &&
+        (p.rating ?? 1500) <= maxRating &&
+        (!theme || (Array.isArray(p.themes) ? p.themes.includes(theme) : String(p.themes || "").includes(theme))) &&
+        !puzzleState.seenIds.includes(p.id)
+      );
+
+      const pool = matching.length > 0 ? matching : sourcePool;
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+
+      if (sourceTag === "Live") {
+        const qIdx = livePuzzleQueue.findIndex(item => item.id === picked.id);
+        if (qIdx !== -1) livePuzzleQueue.splice(qIdx, 1);
+      }
+
+      if (picked.id && !puzzleState.seenIds.includes(picked.id)) {
+        puzzleState.seenIds.push(picked.id);
+      }
+      setupLoadedPuzzle(picked, sourceTag);
     }
 
     document.getElementById("loadPuzzleBtn").onclick = () => loadNextPuzzle();
@@ -4869,7 +4902,7 @@
     };
     document.getElementById("puzzleRetryBtn").onclick = () => {
       if (puzzleState.currentPuzzle) {
-        setupLoadedPuzzle(puzzleState.currentPuzzle, puzzleSourceBadge?.textContent || "D1 Cloud");
+        setupLoadedPuzzle(puzzleState.currentPuzzle, puzzleSourceBadge?.textContent || "Live");
       }
     };
     puzzleHintBtn.onclick = () => {
